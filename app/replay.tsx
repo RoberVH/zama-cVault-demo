@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useMemo, useState } from "react";
 import { decodeSavedEvent } from "./events";
 import { isFlowCompleted, joinDetails, type EvidenceEvent, type Journal } from "./journal";
 
@@ -17,17 +17,6 @@ export function replayFrames(journal: Journal): Frame[] {
   return frames.sort((a, b) => (Date.parse(a.time) || 0) - (Date.parse(b.time) || 0));
 }
 
-function isJournal(value: unknown): value is Journal {
-  if (!value || typeof value !== "object") return false;
-  const j = value as Record<string, unknown>;
-  const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-  const events = (v: unknown) => v === undefined || Array.isArray(v) && v.every(e => object(e) && typeof e.contract === "string" && typeof e.name === "string");
-  return j.version === 1 && typeof j.id === "string" && typeof j.account === "string" && typeof j.createdAt === "string"
-    && Array.isArray(j.entries) && j.entries.every(e => object(e) && typeof e.time === "string" && typeof e.label === "string" && typeof e.account === "string" && typeof e.status === "string" && events(e.events))
-    && (j.values === undefined || Array.isArray(j.values) && j.values.every(v => object(v) && typeof v.time === "string" && typeof v.label === "string" && typeof v.value === "string"))
-    && (j.batchHistory === undefined || Array.isArray(j.batchHistory) && j.batchHistory.every(v => object(v) && typeof v.time === "string" && typeof v.state === "number"))
-    && (j.claimResult === undefined || object(j.claimResult) && typeof j.claimResult.checkedAt === "string" && typeof j.claimResult.transactionHash === "string" && typeof j.claimResult.beneficiary === "string" && typeof j.claimResult.transactionSender === "string" && typeof j.claimResult.contract === "string" && events(j.claimResult.events));
-}
 
 function Explorer({ value, type = "address" }: { value: string; type?: "address" | "tx" }) {
   return <a href={`https://eth-sepolia.blockscout.com/${type}/${encodeURIComponent(value)}`} target="_blank" rel="noreferrer" className="break-all text-blue-700 underline decoration-blue-300 underline-offset-2">{value} ↗</a>;
@@ -40,30 +29,18 @@ function Events({ events, id, open, toggle }: { events?: EvidenceEvent[]; id: st
   return <div className="mt-5 rounded-xl border border-zinc-200"><button type="button" aria-expanded={open} aria-controls={id} onClick={toggle} className="flex w-full items-center justify-between gap-3 p-4 text-left text-sm font-semibold hover:bg-zinc-50"><span>Events from this transaction ({events.length})</span><span aria-hidden="true">{open ? "▾" : "▸"}</span></button>{open && <div id={id} className="space-y-4 border-t border-zinc-200 p-4">{events.map((savedEvent, i) => { const event = decodeSavedEvent(savedEvent); return <div key={i}><p className="text-sm font-semibold">{event.name}</p><p className="mt-1 text-xs"><Explorer value={event.contract} /></p>{event.name === "Unknown event" && <p className="mt-1 text-xs text-zinc-500">ABI unavailable: raw topics and data are shown.</p>}<pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-zinc-50 p-3 text-xs">{JSON.stringify(event.args, null, 2)}</pre></div>; })}</div>}</div>;
 }
 
-export default function Replay({ journals }: { journals: Journal[] }) {
-  const [imports, setImports] = useState<{ key: string; journal: Journal }[]>([]);
+export default function Replay({ journals, imports }: { journals: Journal[]; imports: { key: string; journal: Journal }[] }) {
   const [selected, setSelected] = useState("");
   const [position, setPosition] = useState(0);
   const [opened, setOpened] = useState<Set<string>>(new Set());
-  const [error, setError] = useState("");
   const recordings = useMemo(() => [...journals.map(journal => ({ key: `local:${journal.id}`, journal })), ...imports], [journals, imports]);
   const journal = recordings.find(item => item.key === selected)?.journal;
   const frames = useMemo(() => journal ? replayFrames(journal) : [], [journal]);
   const current = Math.min(position, Math.max(0, frames.length - 1));
   function select(key: string) { setSelected(key); setPosition(0); setOpened(new Set()); }
-  async function importFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]; event.target.value = "";
-    if (!file) return;
-    try {
-      const parsed: unknown = JSON.parse(await file.text());
-      if (!isJournal(parsed)) throw new Error("This file is not a supported version 1 deposit recording.");
-      const key = `import:${crypto.randomUUID()}`;
-      setImports(previous => [...previous, { key, journal: parsed }]); select(key); setError("");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not read this recording."); }
-  }
   function toggle(id: string) { setOpened(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; }); }
   return <section><div className="mb-8"><p className="text-sm font-semibold tracking-wide text-zinc-500">EARN / TRANSACTION EVIDENCE</p><h1 className="mt-3 text-4xl font-semibold tracking-tight">Replay a deposit</h1><p className="mt-3 max-w-2xl text-zinc-600">Move through the recorded flow and explore the evidence captured at each stage. No wallet connection is needed.</p></div>
-    <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm"><div className="flex flex-wrap items-end gap-4"><div className="min-w-0 flex-1 basis-80"><label htmlFor="replay-select" className="text-sm font-semibold">Saved deposit</label><select id="replay-select" className="mt-2 w-full rounded-xl border border-zinc-300 bg-white p-3 text-sm" value={journal ? selected : ""} onChange={e => select(e.target.value)}><option value="">Select a recording</option>{recordings.map(({ key, journal: j }) => { const join = joinDetails(j); return <option key={key} value={key}>{j.batchId ? `Batch #${j.batchId}` : "Deposit without batch"} · {localTime(join?.submittedAt ?? join?.time ?? j.createdAt)} · {isFlowCompleted(j) ? "Completed" : j.batchState === undefined ? "In progress" : states[j.batchState] ?? "Unknown"} · {join?.blockNumber ? `Block ${join.blockNumber}` : "No join block"} · {join?.hash ?? j.id}{key.startsWith("import:") ? " · Imported" : ""}</option>; })}</select></div><label className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-3 text-sm font-semibold hover:bg-zinc-50">Import JSON<input type="file" accept=".json,application/json" className="sr-only" onChange={importFile} /></label></div><p className="mt-3 text-xs text-zinc-500">Saved recordings belong to this browser. Imported JSON is available for this session.</p>{error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}</div>
+    <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm"><div className="flex flex-wrap items-end gap-4"><div className="min-w-0 flex-1 basis-80"><label htmlFor="replay-select" className="text-sm font-semibold">Saved deposit</label><select id="replay-select" className="mt-2 w-full rounded-xl border border-zinc-300 bg-white p-3 text-sm" value={journal ? selected : ""} onChange={e => select(e.target.value)}><option value="">Select a recording</option>{recordings.map(({ key, journal: j }) => { const join = joinDetails(j); return <option key={key} value={key}>{j.batchId ? `Batch #${j.batchId}` : "Deposit without batch"} · {localTime(join?.submittedAt ?? join?.time ?? j.createdAt)} · {isFlowCompleted(j) ? "Completed" : j.batchState === undefined ? "In progress" : states[j.batchState] ?? "Unknown"} · {join?.blockNumber ? `Block ${join.blockNumber}` : "No join block"} · {join?.hash ?? j.id}{key.startsWith("import:") ? " · Imported" : ""}</option>; })}</select></div></div><p className="mt-3 text-xs text-zinc-500">Saved recordings belong to this browser. Imported JSON is available for this session.</p></div>
     {journal && <div className="mt-6 grid items-start gap-6 lg:grid-cols-[300px_1fr]"><aside className="rounded-3xl border border-zinc-200 bg-white p-6"><h2 className="font-semibold">Flow steps</h2><p className="mt-1 text-xs text-zinc-500">Select a step or use the player controls.</p><ol className="mt-5 space-y-2">{frames.map((frame, i) => <li key={frame.id}><button type="button" onClick={() => setPosition(i)} aria-current={i === current ? "step" : undefined} className={`flex w-full items-start gap-3 rounded-xl p-3 text-left text-sm ${i === current ? "bg-yellow-100 font-semibold" : i < current ? "bg-zinc-50 text-zinc-700" : "text-zinc-500 hover:bg-zinc-50"}`}><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-current text-xs">{i + 1}</span><span>{frame.title}</span></button></li>)}</ol>{!frames.length && <p className="mt-4 text-sm text-zinc-500">This recording has no captured steps yet.</p>}</aside>
       <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-zinc-900 p-5 text-white"><div><p className="text-xs font-semibold tracking-widest text-zinc-400">PLAYBACK</p><p className="mt-1 text-sm">{frames.length ? `Step ${current + 1} of ${frames.length}` : "No steps available"}</p></div><div className="flex gap-2"><button onClick={() => setPosition(i => Math.max(0, i - 1))} disabled={!frames.length || current === 0} className="rounded-xl border border-zinc-600 px-4 py-2 text-sm disabled:opacity-40">← Back</button><button onClick={() => setPosition(i => Math.min(frames.length - 1, i + 1))} disabled={!frames.length || current === frames.length - 1} className="rounded-xl bg-yellow-300 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-40">Next →</button></div></div>
       {frames.slice(0, current + 1).map((frame, i) => { const entry = frame.kind === "transaction" ? frame.data as Journal["entries"][number] : undefined; const value = frame.kind === "value" ? frame.data as NonNullable<Journal["values"]>[number] : undefined; const claim = frame.kind === "claim" ? frame.data as NonNullable<Journal["claimResult"]> : undefined; const state = frame.kind === "batch" ? frame.data as NonNullable<Journal["batchHistory"]>[number] : undefined; const claimEvents = claim && !journal.entries.some(e => e.hash === claim.transactionHash) ? claim.events : undefined; return <article key={frame.id} className={`rounded-3xl border bg-white p-6 shadow-sm ${i === current ? "border-yellow-400" : "border-zinc-200"}`}><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold tracking-widest text-zinc-500">STEP {i + 1} · {frame.kind.toUpperCase()}</p><h3 className="mt-2 text-lg font-semibold">{frame.title}</h3></div><time className="text-right text-xs text-zinc-500">{localTime(frame.time)}</time></div>

@@ -107,3 +107,16 @@ export function deleteCompletedJournal(id: string): Journal[] {
 export function jsonSafe(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value, (_, v: unknown) => typeof v === "bigint" ? v.toString() : v));
 }
+
+export function isJournal(value: unknown): value is Journal {
+  if (!value || typeof value !== "object") return false;
+  const j = value as Record<string, unknown>;
+  const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+  const events = (v: unknown) => v === undefined || Array.isArray(v) && v.every(e => object(e) && typeof e.contract === "string" && typeof e.name === "string");
+  return j.version === 1 && typeof j.id === "string" && typeof j.account === "string" && typeof j.createdAt === "string"
+    && Array.isArray(j.entries) && j.entries.every(e => object(e) && typeof e.time === "string" && typeof e.label === "string" && typeof e.account === "string" && typeof e.status === "string" && events(e.events))
+    && (j.values === undefined || Array.isArray(j.values) && j.values.every(v => object(v) && typeof v.time === "string" && typeof v.label === "string" && typeof v.value === "string"))
+    && (j.batchHistory === undefined || Array.isArray(j.batchHistory) && j.batchHistory.every(v => object(v) && typeof v.time === "string" && typeof v.state === "number"))
+    && (j.claimResult === undefined || object(j.claimResult) && typeof j.claimResult.checkedAt === "string" && typeof j.claimResult.transactionHash === "string" && typeof j.claimResult.beneficiary === "string" && typeof j.claimResult.transactionSender === "string" && typeof j.claimResult.contract === "string" && events(j.claimResult.events));
+}
+
