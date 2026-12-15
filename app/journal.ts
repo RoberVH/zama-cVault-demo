@@ -1,0 +1,109 @@
+import type { Address, Hex } from "viem";
+
+export type EvidenceEvent = { contract: Address; name: string; args: unknown };
+export type ClaimResult = {
+  outcome: "wallet_submitted" | "already_claimed";
+  checkedAt: string;
+  batchId: string;
+  beneficiary: Address;
+  transactionSender: Address;
+  senderRole: "connected_wallet" | "other_address";
+  contract: Address;
+  transactionHash: Hex;
+  blockNumber: string;
+  blockTime?: string;
+  events: EvidenceEvent[];
+};
+export function makeClaimResult(input: Omit<ClaimResult, "senderRole">): ClaimResult {
+  return { ...input, senderRole: input.transactionSender.toLowerCase() === input.beneficiary.toLowerCase() ? "connected_wallet" : "other_address" };
+}
+export type Entry = {
+  label: string;
+  time: string;
+  submittedAt?: string;
+  account: Address;
+  hash?: Hex;
+  status: "awaiting-wallet" | "submitted" | "confirmed" | "reverted" | "marked-not-submitted";
+  contract?: Address;
+  contractName?: string;
+  blockNumber?: string;
+  blockTime?: string;
+  balance?: string;
+  events?: EvidenceEvent[];
+  batchId?: string;
+  pendingValues?: { time: string; label: string; value: string }[];
+};
+export type Journal = {
+  version: 1;
+  id: string;
+  account: Address;
+  createdAt: string;
+  completedAt?: string;
+  batchId?: string;
+  batchState?: number;
+  batchStateAt?: string;
+  batchHistory?: { state: number; time: string }[];
+  operatorClaim?: { hash: Hex; blockNumber: string; time: string };
+  claimResult?: ClaimResult;
+  values?: { time: string; label: string; value: string }[];
+  entries: Entry[];
+};
+
+const key = "zama-vault-recovery-v1";
+export function isFlowCompleted(journal: Journal): boolean {
+  const unresolved = journal.entries.some(entry => entry.status === "awaiting-wallet" || entry.status === "submitted");
+  return !unresolved && (Boolean(journal.completedAt) || Boolean(journal.values?.some(item => item.label === "Decrypted share balance in base units")));
+}
+export function recordShareBalance(journal: Journal, handle: string, balance: string, time: string): Journal {
+  const values = journal.values ?? [];
+  const previousHandle = [...values].reverse().find(item => item.label === "Encrypted share balance handle")?.value;
+  const previousBalance = [...values].reverse().find(item => item.label === "Decrypted share balance in base units")?.value;
+  if (previousHandle === handle && previousBalance === balance) return journal.completedAt ? journal : { ...journal, completedAt: time };
+  return { ...journal, completedAt: journal.completedAt ?? time, values: [...values, { time, label: "Encrypted share balance handle", value: handle }, { time, label: "Decrypted share balance in base units", value: balance }] };
+}
+export function joinDetails(journal: Journal): Entry | undefined {
+  return journal.entries.find(entry => entry.label === "Join batch" && (entry.status === "confirmed" || entry.status === "submitted"));
+}
+export function recordingFilename(journal: Journal): string {
+  const join = joinDetails(journal);
+  return `zama-vault-${journal.batchId ?? "pending"}-${join?.hash ?? journal.id}-${journal.id}.json`;
+}
+export function findUnresolvedJournal(journals: Journal[], account: Address): Journal | undefined {
+  return journals.find(journal => journal.account.toLowerCase() === account.toLowerCase()
+    && journal.entries.some(entry => entry.status === "awaiting-wallet" || entry.status === "submitted"));
+}
+export function completedRecording(journal: Journal): Journal {
+  return { ...journal, entries: journal.entries.filter(entry => entry.status === "confirmed") };
+}
+export function readJournals(): Journal[] {
+  const value = localStorage.getItem(key);
+  if (!value) return [];
+  const parsed: unknown = JSON.parse(value);
+  if (!Array.isArray(parsed)) throw new Error("The local recovery journal is invalid.");
+  const journals = parsed as Journal[];
+  const cleaned = journals.map(journal => {
+    const updated = { ...journal, entries: journal.entries.filter(entry => entry.status !== "reverted" && entry.status !== "marked-not-submitted") };
+    const firstDecryption = updated.values?.find(item => item.label === "Decrypted share balance in base units");
+    return !updated.completedAt && firstDecryption && isFlowCompleted(updated) ? { ...updated, completedAt: firstDecryption.time } : updated;
+  });
+  if (cleaned.some((journal, index) => journal.entries.length !== journals[index].entries.length || journal.completedAt !== journals[index].completedAt)) localStorage.setItem(key, JSON.stringify(cleaned));
+  return cleaned;
+}
+export function saveJournal(journal: Journal): Journal[] {
+  const existing = readJournals();
+  const next = [journal, ...existing.filter(item => item.id !== journal.id)];
+  localStorage.setItem(key, JSON.stringify(next));
+  return next;
+}
+export function deleteCompletedJournal(id: string): Journal[] {
+  const existing = readJournals();
+  const target = existing.find(journal => journal.id === id);
+  if (!target) throw new Error("This recording no longer exists in this browser.");
+  if (!isFlowCompleted(target)) throw new Error("Only completed recordings can be deleted here.");
+  const next = existing.filter(journal => journal.id !== id);
+  localStorage.setItem(key, JSON.stringify(next));
+  return next;
+}
+export function jsonSafe(value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value, (_, v: unknown) => typeof v === "bigint" ? v.toString() : v));
+}
