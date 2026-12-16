@@ -12,6 +12,15 @@ const batchEvents = parseAbi([
   "event Joined(uint256 indexed batchId, address indexed account, bytes32 amount)",
   "event Claimed(uint256 indexed batchId, address indexed account, bytes32 amount)",
 ]);
+export function hasMatchingClaim(logs: readonly { address: Address; data: Hex; topics: readonly Hex[] }[], batcher: Address, batchId: string, account: Address): boolean {
+  return logs.some(log => {
+    if (log.address.toLowerCase() !== batcher.toLowerCase() || !log.topics.length) return false;
+    try {
+      const event = decodeEventLog({ abi: batchEvents, data: log.data, topics: log.topics as [Hex, ...Hex[]] });
+      return event.eventName === "Claimed" && String(event.args.batchId) === batchId && event.args.account.toLowerCase() === account.toLowerCase();
+    } catch { return false; }
+  });
+}
 export function decodeEvidence(contract: Address, data: Hex, topics: readonly Hex[]): EvidenceEvent {
   if (topics.length) for (const abi of [batchEvents, erc20Abi, tokenEvents]) {
     try {

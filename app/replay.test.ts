@@ -1,11 +1,39 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { encodeAbiParameters, encodeEventTopics, parseAbi, type Address } from "viem";
-import { replayFrames } from "./replay";
-import { decodeEvidence, decodeSavedEvent } from "./events";
+import { encodeAbiParameters, encodeEventTopics, parseAbi, type Address, type Hex } from "viem";
+import { completedReplayRecordings, replayFrames } from "./replay";
+import { decodeEvidence, decodeSavedEvent, hasMatchingClaim } from "./events";
 import type { Journal } from "./journal";
 
 const address = "0x1234567890123456789012345678901234567890" as Address;
+test("delegated claim evidence must match the batcher, batch and beneficiary", () => {
+  const batcher = "0x5964855395836727Cf62E32d534B54Ccd855eB03" as Address;
+  const abi = parseAbi(["event Claimed(uint256 indexed batchId, address indexed account, bytes32 amount)"]);
+  const topics = encodeEventTopics({ abi, eventName: "Claimed", args: { batchId: 2316n, account: address } });
+  const data = encodeAbiParameters([{ type: "bytes32" }], [`0x${"ab".repeat(32)}`]);
+  const logs = [{ address: batcher, topics: topics as Hex[], data }];
+  assert.equal(hasMatchingClaim(logs, batcher, "2316", address), true);
+  assert.equal(hasMatchingClaim(logs, batcher, "2317", address), false);
+  assert.equal(hasMatchingClaim(logs, batcher, "2316", batcher), false);
+  assert.equal(hasMatchingClaim(logs, address, "2316", address), false);
+  assert.equal(hasMatchingClaim([{ ...logs[0], data: "0x" }], batcher, "2316", address), false);
+});
+test("finalized batches appear in replay only after decryption completes their flow", () => {
+  const finalized: Journal = { version: 1, id: "unfinished", account: address, createdAt: "2026-01-01T00:00:00Z", batchId: "2310", batchState: 2, entries: [] };
+  const complete: Journal = { ...finalized, id: "complete", completedAt: "2026-01-01T01:00:00Z" };
+  assert.deepEqual(completedReplayRecordings([{ key: "local:unfinished", journal: finalized }, { key: "import:complete", journal: complete }]).map(item => item.key), ["import:complete"]);
+});
+test("replay groups a recorded cShare handle with its decrypted balance", () => {
+  const journal: Journal = { version: 1, id: "shares", account: address, createdAt: "2026-01-01T00:00:00Z", entries: [], values: [
+    { label: "Encrypted share balance handle", value: "0x123", time: "2026-01-01T01:00:00Z" },
+    { label: "Decrypted share balance in base units", value: "42", time: "2026-01-01T01:00:00Z" },
+  ] };
+  const frames = replayFrames(journal);
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].kind, "share-balance");
+  assert.deepEqual(frames[0].data, { handle: "0x123", balance: "42" });
+  assert.equal(replayFrames({ ...journal, values: journal.values?.slice(0, 1) })[0].kind, "value");
+});
 test("replay orders captured values, transactions, and observations without mixing recordings", () => {
   const journal: Journal = { version: 1, id: "a", account: address, createdAt: "2026-01-01T00:00:00Z", batchId: "42", entries: [{ label: "Join batch", account: address, status: "confirmed", time: "2026-01-01T00:00:02Z" }], values: [{ label: "Encrypted amount", value: "123", time: "2026-01-01T00:00:01Z" }], batchHistory: [{ state: 0, time: "2026-01-01T00:00:03Z" }] };
   assert.deepEqual(replayFrames(journal).map(frame => frame.title), ["Encrypted amount", "Join batch", "Batch Pending"]);

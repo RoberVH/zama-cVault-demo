@@ -25,7 +25,9 @@ export default function Recordings({ journals, onDownload, onDelete, onImport, b
       if (!isJournal(parsed)) throw new Error('This file is not a supported version 1 deposit recording.')
       onImport(parsed)
       setImportError('')
-      setImportMessage(`${file.name} imported. Select it on the Replay page.`)
+      setImportMessage(isFlowCompleted(parsed)
+        ? `${file.name} imported. Select it on the Replay page.`
+        : `${file.name} imported, but only completed recordings appear on the Replay page.`)
     } catch (e) {
       setImportMessage('')
       setImportError(e instanceof Error ? e.message : 'Could not read this recording.')

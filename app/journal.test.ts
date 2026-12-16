@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { completedRecording, deleteCompletedJournal, isFlowCompleted, joinDetails, jsonSafe, makeClaimResult, readJournals, recordShareBalance, recordingFilename, saveJournal, type Entry, type Journal } from "./journal";
+import { activeJournalForTransaction, completedRecording, deleteCompletedJournal, isFlowCompleted, joinDetails, jsonSafe, makeClaimResult, readJournals, recordShareBalance, recordingFilename, saveJournal, type Entry, type Journal } from "./journal";
 
 test("recovery records are updated without losing other deposits", () => {
   const data = new Map<string, string>();
@@ -69,6 +69,22 @@ test("recording a share balance skips repeats and preserves changes", () => {
   const handleChanged = recordShareBalance(balanceChanged, "0x456", "1500000001", "changed handle");
   assert.equal(handleChanged.values?.length, 6);
   assert.equal(recordShareBalance(handleChanged, "0x123", "1500000000", "returned").values?.length, 8);
+});
+
+test("a completed recording is not reused for another transaction", () => {
+  const data = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+  } });
+  const finished: Journal = { version: 1, id: "finished", account: "0x0000000000000000000000000000000000000001", createdAt: "start", completedAt: "end", entries: [] };
+  saveJournal(finished);
+  assert.equal(activeJournalForTransaction(finished), null);
+  const next: Journal = { version: 1, id: "new", account: finished.account, createdAt: "later", entries: [{ label: "Mint mock USDC", time: "later", account: finished.account, status: "confirmed" }] };
+  assert.equal(activeJournalForTransaction(next), next);
+  saveJournal(next);
+  assert.deepEqual(readJournals().find(j => j.id === "finished"), finished);
+  assert.equal(readJournals().find(j => j.id === "new")?.entries[0].label, "Mint mock USDC");
 });
 
 test("previously decrypted flows are completed, while unresolved work remains resumable", () => {

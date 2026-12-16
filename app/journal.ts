@@ -25,6 +25,7 @@ export type Entry = {
   hash?: Hex;
   status: "awaiting-wallet" | "submitted" | "confirmed" | "reverted" | "marked-not-submitted";
   contract?: Address;
+  transactionTo?: Address;
   contractName?: string;
   blockNumber?: string;
   blockTime?: string;
@@ -53,6 +54,9 @@ const key = "zama-vault-recovery-v1";
 export function isFlowCompleted(journal: Journal): boolean {
   const unresolved = journal.entries.some(entry => entry.status === "awaiting-wallet" || entry.status === "submitted");
   return !unresolved && (Boolean(journal.completedAt) || Boolean(journal.values?.some(item => item.label === "Decrypted share balance in base units")));
+}
+export function activeJournalForTransaction(journal: Journal | null): Journal | null {
+  return journal && !isFlowCompleted(journal) ? journal : null;
 }
 export function recordShareBalance(journal: Journal, handle: string, balance: string, time: string): Journal {
   const values = journal.values ?? [];

@@ -1,0 +1,798 @@
+{
+  "version": 1,
+  "id": "81747b45-feb8-40fe-bdeb-c72c561573b0",
+  "account": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+  "createdAt": "2026-12-15T19:14:06.268Z",
+  "entries": [
+    {
+      "label": "Approve USDC",
+      "time": "2026-12-15T19:14:06.277Z",
+      "account": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+      "contract": "0x9b5cd13b8efbb58dc25a05cf411d8056058adfff",
+      "contractName": "Mock USDC",
+      "status": "confirmed",
+      "hash": "0x0539461775469b7d1c3ef1adb2d36859cb3c56e6ce9eb27610fef5b7d4d338db",
+      "submittedAt": "2026-12-15T19:14:09.507Z",
+      "blockNumber": "12344744",
+      "blockTime": "2026-12-15T19:14:12.000Z",
+      "balance": "25000000",
+      "events": [
+        {
+          "contract": "0x9b5cd13b8efbb58dc25a05cf411d8056058adfff",
+          "name": "Approval",
+          "args": {
+            "owner": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+            "spender": "0x7c5BF43B851c1dff1a4feE8dB225b87f2C223639",
+            "value": "25000000"
+          }
+        }
+      ]
+    },
+    {
+      "label": "Shield USDC",
+      "time": "2026-12-15T19:14:14.805Z",
+      "account": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+      "contract": "0x7c5bf43b851c1dff1a4fee8db225b87f2c223639",
+      "contractName": "Confidential USDC wrapper",
+      "status": "confirmed",
+      "hash": "0xf9e58d5161942972d2f2b9c6698722d0faf4fd86b91de865cec192e99c27bbc2",
+      "submittedAt": "2026-12-15T19:14:17.310Z",
+      "blockNumber": "12344745",
+      "blockTime": "2026-12-15T19:14:24.000Z",
+      "balance": "0",
+      "events": [
+        {
+          "contract": "0x9b5cd13b8efbb58dc25a05cf411d8056058adfff",
+          "name": "Transfer",
+          "args": {
+            "from": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+            "to": "0x7c5BF43B851c1dff1a4feE8dB225b87f2C223639",
+            "value": "25000000"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x063ccd1bba45151d91f6a418065047a3d048d058a922535747bb2b575a01d236",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x00000000000000000000000000000000000000000000000000000000017d7840000000000000000000000000000000000000000000000000000000000000000590319acb957a824c15feffc43723365277eaf9bc24ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xdb9050d65240431621d61d6f94b970e63f53a67a5766614ee6e5c5bbd41c8e2e",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0xfa03b4156942003b02c1a35be78a7313ae885e6da4ff0000000000aa36a7050090319acb957a824c15feffc43723365277eaf9bc24ff0000000000aa36a705000000000000000000000000000000000000000000000000000000000000000000d1b889580cf5a221d427bc744525ab575ab3686c47ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x38c3a63c4230de5b741f494ffb54e3087104030279bc7bccee8ad9ad31712b21",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0xd1b889580cf5a221d427bc744525ab575ab3686c47ff0000000000aa36a70500fa03b4156942003b02c1a35be78a7313ae885e6da4ff0000000000aa36a70500000000000000000000000000000000000000000000000000000000000000000030f6d0cd7c9e637aaa37faaf0960052fb502a4eff4ff0000000000aa36a70000"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x60be9d61aad849facc28c38b048cb5c4be3420b8fa2233e08cfa06be1b6d1c3e",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x30f6d0cd7c9e637aaa37faaf0960052fb502a4eff4ff0000000000aa36a70000d1b889580cf5a221d427bc744525ab575ab3686c47ff0000000000aa36a70500fa03b4156942003b02c1a35be78a7313ae885e6da4ff0000000000aa36a705006c416e632dad1a3c0f66bcf496ab2b1941dba3cd51ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x6c416e632dad1a3c0f66bcf496ab2b1941dba3cd51ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x063ccd1bba45151d91f6a418065047a3d048d058a922535747bb2b575a01d236",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005e18f3d2c7f0800abb40954d7ec840d81efbf613d83ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x60be9d61aad849facc28c38b048cb5c4be3420b8fa2233e08cfa06be1b6d1c3e",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x30f6d0cd7c9e637aaa37faaf0960052fb502a4eff4ff0000000000aa36a7000090319acb957a824c15feffc43723365277eaf9bc24ff0000000000aa36a70500e18f3d2c7f0800abb40954d7ec840d81efbf613d83ff0000000000aa36a705007586ceea83dbf18831509fc2e62784f83b7d54ff5eff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xdb9050d65240431621d61d6f94b970e63f53a67a5766614ee6e5c5bbd41c8e2e",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x30bda93cc727fc53a76c040bb94068f242b3f10bd5ff0000000000aa36a705007586ceea83dbf18831509fc2e62784f83b7d54ff5eff0000000000aa36a705000000000000000000000000000000000000000000000000000000000000000000d0e918abc9e38a8044914ee4bf97783499923b5d80ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0xd0e918abc9e38a8044914ee4bf97783499923b5d80ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x00000000000000000000000095c694c18ef33bc9280a948e1c14f5ba07e62b83"
+            ],
+            "data": "0xd0e918abc9e38a8044914ee4bf97783499923b5d80ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x00000000000000000000000095c694c18ef33bc9280a948e1c14f5ba07e62b83"
+            ],
+            "data": "0x7586ceea83dbf18831509fc2e62784f83b7d54ff5eff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x7586ceea83dbf18831509fc2e62784f83b7d54ff5eff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x7c5bf43b851c1dff1a4fee8db225b87f2c223639",
+          "name": "ConfidentialTransfer",
+          "args": {
+            "from": "0x0000000000000000000000000000000000000000",
+            "to": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+            "amount": "0x7586ceea83dbf18831509fc2e62784f83b7d54ff5eff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x7c5bf43b851c1dff1a4fee8db225b87f2c223639",
+          "name": "Wrap",
+          "args": {
+            "to": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+            "roundedAmount": "25000000",
+            "encryptedWrappedAmount": "0x7586ceea83dbf18831509fc2e62784f83b7d54ff5eff0000000000aa36a70500"
+          }
+        }
+      ]
+    },
+    {
+      "label": "Join batch",
+      "time": "2026-12-15T19:14:49.229Z",
+      "account": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+      "contract": "0x7c5bf43b851c1dff1a4fee8db225b87f2c223639",
+      "contractName": "Confidential USDC wrapper",
+      "status": "confirmed",
+      "hash": "0x67230ade8922c1fb249ba9ce1bf4c12d5595177de4c7427795146e7570df6aea",
+      "submittedAt": "2026-12-15T19:14:51.872Z",
+      "blockNumber": "12344748",
+      "blockTime": "2026-12-15T19:15:00.000Z",
+      "balance": "0",
+      "events": [
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xdc370db33589e73371dc3ee42c789c003d336eefcb7c3f56fe0f51ae5b1d9702",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0xafb8c9c1c1fb7632b7ee72ca90bc6012fe6700ca60000000000000aa36a7050000000000000000000000000095c694c18ef33bc9280a948e1c14f5ba07e62b8300000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000005afb8c9c1c1fb7632b7ee72ca90bc6012fe6700ca60000000000000aa36a7050000000000000000000000000000000000000000000000000000000000000000e60103afb8c9c1c1fb7632b7ee72ca90bc6012fe6700ca60000000000000aa36a705004c7b7241c72d7d397dae56ac8aacdcefcf68d011f8bef9f0f85666f43ffd965d3c51c59eb946cedd0843a0355f094c75fa220e476c934a1c2e5c069c100926181c21be3e5cbbaa4894fe4253b4c482da74e534deb9de64ab65f91a6de5eb92e6f02d9de5e9f2642b2bd119263749deb478ab7aec25413faa3a5035f17e10d3546d1ccd04412c13d771845e09fb7d1fd0f20eeb86b3d606d60b9a9888fa8faf8d381756e58b0052f30302f6f1ecb542cb8e1974c66db3cfa5494e2a83555d87a326f51c000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x38c3a63c4230de5b741f494ffb54e3087104030279bc7bccee8ad9ad31712b21",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0xd0e918abc9e38a8044914ee4bf97783499923b5d80ff0000000000aa36a70500afb8c9c1c1fb7632b7ee72ca90bc6012fe6700ca60000000000000aa36a705000000000000000000000000000000000000000000000000000000000000000000891003bf735bc57972888cfd4e5c8b0341295b3e4dff0000000000aa36a70000"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xeb6d37bd271abe1395b21d6d78f3487d6584862872c29ffd3f90736ee99b7393",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0xd0e918abc9e38a8044914ee4bf97783499923b5d80ff0000000000aa36a70500afb8c9c1c1fb7632b7ee72ca90bc6012fe6700ca60000000000000aa36a70500000000000000000000000000000000000000000000000000000000000000000059fb68b58dac3f88ac2d580d02894d2f42150f8270ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x60be9d61aad849facc28c38b048cb5c4be3420b8fa2233e08cfa06be1b6d1c3e",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x891003bf735bc57972888cfd4e5c8b0341295b3e4dff0000000000aa36a7000059fb68b58dac3f88ac2d580d02894d2f42150f8270ff0000000000aa36a70500d0e918abc9e38a8044914ee4bf97783499923b5d80ff0000000000aa36a705000fecb19977f40db2a7d85a58cb5793eb47e76c3221ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x0fecb19977f40db2a7d85a58cb5793eb47e76c3221ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x00000000000000000000000095c694c18ef33bc9280a948e1c14f5ba07e62b83"
+            ],
+            "data": "0x0fecb19977f40db2a7d85a58cb5793eb47e76c3221ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x063ccd1bba45151d91f6a418065047a3d048d058a922535747bb2b575a01d236",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005d96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x60be9d61aad849facc28c38b048cb5c4be3420b8fa2233e08cfa06be1b6d1c3e",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x891003bf735bc57972888cfd4e5c8b0341295b3e4dff0000000000aa36a70000afb8c9c1c1fb7632b7ee72ca90bc6012fe6700ca60000000000000aa36a70500d96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500401ecd2f94b9666a57be16e48cd3528a69d2bb283dff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xdb9050d65240431621d61d6f94b970e63f53a67a5766614ee6e5c5bbd41c8e2e",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0xae7e75dbb2735a78df9215595673671f1881295b8bff0000000000aa36a70500401ecd2f94b9666a57be16e48cd3528a69d2bb283dff0000000000aa36a705000000000000000000000000000000000000000000000000000000000000000000d53ce6c9c760029d087b32819a09abec87538a835aff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0xd53ce6c9c760029d087b32819a09abec87538a835aff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0xd53ce6c9c760029d087b32819a09abec87538a835aff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x00000000000000000000000095c694c18ef33bc9280a948e1c14f5ba07e62b83"
+            ],
+            "data": "0x401ecd2f94b9666a57be16e48cd3528a69d2bb283dff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0x401ecd2f94b9666a57be16e48cd3528a69d2bb283dff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x401ecd2f94b9666a57be16e48cd3528a69d2bb283dff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x7c5bf43b851c1dff1a4fee8db225b87f2c223639",
+          "name": "ConfidentialTransfer",
+          "args": {
+            "from": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+            "to": "0x5964855395836727Cf62E32d534B54Ccd855eB03",
+            "amount": "0x401ecd2f94b9666a57be16e48cd3528a69d2bb283dff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x063ccd1bba45151d91f6a418065047a3d048d058a922535747bb2b575a01d236",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000d02fcc73545fada192383e0f98846d3919590e3eb5ff0000000000aa36a70000"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x063ccd1bba45151d91f6a418065047a3d048d058a922535747bb2b575a01d236",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005d96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x60be9d61aad849facc28c38b048cb5c4be3420b8fa2233e08cfa06be1b6d1c3e",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0xd02fcc73545fada192383e0f98846d3919590e3eb5ff0000000000aa36a70000401ecd2f94b9666a57be16e48cd3528a69d2bb283dff0000000000aa36a70500d96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500c5710c0039f0f5e65cbbca011c1c41d4b4f19d1efcff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x063ccd1bba45151d91f6a418065047a3d048d058a922535747bb2b575a01d236",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005d96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xdb9050d65240431621d61d6f94b970e63f53a67a5766614ee6e5c5bbd41c8e2e",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0xd96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500c5710c0039f0f5e65cbbca011c1c41d4b4f19d1efcff0000000000aa36a705000000000000000000000000000000000000000000000000000000000000000000aca562bc7de8c6959a03390ff83686bc981485ff81ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0x401ecd2f94b9666a57be16e48cd3528a69d2bb283dff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0xaca562bc7de8c6959a03390ff83686bc981485ff81ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0xc5710c0039f0f5e65cbbca011c1c41d4b4f19d1efcff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03",
+              "0x00000000000000000000000095c694c18ef33bc9280a948e1c14f5ba07e62b83"
+            ],
+            "data": "0xaca562bc7de8c6959a03390ff83686bc981485ff81ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03",
+              "0x00000000000000000000000095c694c18ef33bc9280a948e1c14f5ba07e62b83"
+            ],
+            "data": "0xc5710c0039f0f5e65cbbca011c1c41d4b4f19d1efcff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x5964855395836727cf62e32d534b54ccd855eb03",
+          "name": "Joined",
+          "args": {
+            "batchId": "2310",
+            "account": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+            "amount": "0xc5710c0039f0f5e65cbbca011c1c41d4b4f19d1efcff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x063ccd1bba45151d91f6a418065047a3d048d058a922535747bb2b575a01d236",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005d96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xc9ff8f0d18a3f766ce5de3de216076050140e4fc2652f5e0e745f6fc836cda8b",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0xc5710c0039f0f5e65cbbca011c1c41d4b4f19d1efcff0000000000aa36a70500d96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500000000000000000000000000000000000000000000000000000000000000000055fcd833c5606ca6dec65edcaceedac7b3064af8daff0000000000aa36a70000"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x063ccd1bba45151d91f6a418065047a3d048d058a922535747bb2b575a01d236",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005d96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x60be9d61aad849facc28c38b048cb5c4be3420b8fa2233e08cfa06be1b6d1c3e",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x55fcd833c5606ca6dec65edcaceedac7b3064af8daff0000000000aa36a70000d96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500401ecd2f94b9666a57be16e48cd3528a69d2bb283dff0000000000aa36a7050043f011b30019d4f3877de9608f999650126b7824a7ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x38c3a63c4230de5b741f494ffb54e3087104030279bc7bccee8ad9ad31712b21",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0xd53ce6c9c760029d087b32819a09abec87538a835aff0000000000aa36a7050043f011b30019d4f3877de9608f999650126b7824a7ff0000000000aa36a70500000000000000000000000000000000000000000000000000000000000000000003a1c56ae21d1c6f0b28cf0c02d6d0374cd7fbd426ff0000000000aa36a70000"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xeb6d37bd271abe1395b21d6d78f3487d6584862872c29ffd3f90736ee99b7393",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0xd53ce6c9c760029d087b32819a09abec87538a835aff0000000000aa36a7050043f011b30019d4f3877de9608f999650126b7824a7ff0000000000aa36a7050000000000000000000000000000000000000000000000000000000000000000008c1f5d7c8f9b5ab5912a0f27b81b7cc6e9dcefcdbbff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x60be9d61aad849facc28c38b048cb5c4be3420b8fa2233e08cfa06be1b6d1c3e",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x03a1c56ae21d1c6f0b28cf0c02d6d0374cd7fbd426ff0000000000aa36a700008c1f5d7c8f9b5ab5912a0f27b81b7cc6e9dcefcdbbff0000000000aa36a70500d53ce6c9c760029d087b32819a09abec87538a835aff0000000000aa36a7050049a8a7aa09e373467aeae41ba77d74ae785b7aa176ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x49a8a7aa09e373467aeae41ba77d74ae785b7aa176ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0x49a8a7aa09e373467aeae41ba77d74ae785b7aa176ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x063ccd1bba45151d91f6a418065047a3d048d058a922535747bb2b575a01d236",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005d96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0x60be9d61aad849facc28c38b048cb5c4be3420b8fa2233e08cfa06be1b6d1c3e",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x03a1c56ae21d1c6f0b28cf0c02d6d0374cd7fbd426ff0000000000aa36a7000043f011b30019d4f3877de9608f999650126b7824a7ff0000000000aa36a70500d96e8d7427e8112546246424df7ef8e5c606266abfff0000000000aa36a70500241ab52934a7cbc0d7aba9098c10e86eed8ce012f5ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xdb9050d65240431621d61d6f94b970e63f53a67a5766614ee6e5c5bbd41c8e2e",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x0fecb19977f40db2a7d85a58cb5793eb47e76c3221ff0000000000aa36a70500241ab52934a7cbc0d7aba9098c10e86eed8ce012f5ff0000000000aa36a705000000000000000000000000000000000000000000000000000000000000000000a0693e1a78a661caaffdc0bc4936a98aad03db5b70ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0xa0693e1a78a661caaffdc0bc4936a98aad03db5b70ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x00000000000000000000000095c694c18ef33bc9280a948e1c14f5ba07e62b83"
+            ],
+            "data": "0xa0693e1a78a661caaffdc0bc4936a98aad03db5b70ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000005964855395836727cf62e32d534b54ccd855eb03"
+            ],
+            "data": "0x241ab52934a7cbc0d7aba9098c10e86eed8ce012f5ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x00000000000000000000000095c694c18ef33bc9280a948e1c14f5ba07e62b83"
+            ],
+            "data": "0x241ab52934a7cbc0d7aba9098c10e86eed8ce012f5ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0xf0ffdc93b7e186bc2f8cb3daa75d86d1930a433d",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xe2e1decee6e05ee246cd7c7f1337d25cdfd41dcbdcf8c57b61630be56cc7366a",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x241ab52934a7cbc0d7aba9098c10e86eed8ce012f5ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x7c5bf43b851c1dff1a4fee8db225b87f2c223639",
+          "name": "ConfidentialTransfer",
+          "args": {
+            "from": "0x5964855395836727Cf62E32d534B54Ccd855eB03",
+            "to": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+            "amount": "0x241ab52934a7cbc0d7aba9098c10e86eed8ce012f5ff0000000000aa36a70500"
+          }
+        },
+        {
+          "contract": "0x92c920834ec8941d2c77d188936e1f7a6f49c127",
+          "name": "Unknown event",
+          "args": {
+            "topics": [
+              "0xeb6d37bd271abe1395b21d6d78f3487d6584862872c29ffd3f90736ee99b7393",
+              "0x0000000000000000000000007c5bf43b851c1dff1a4fee8db225b87f2c223639"
+            ],
+            "data": "0x401ecd2f94b9666a57be16e48cd3528a69d2bb283dff0000000000aa36a70500241ab52934a7cbc0d7aba9098c10e86eed8ce012f5ff0000000000aa36a705000000000000000000000000000000000000000000000000000000000000000000f7a513229f72d621309accfae417facb37eb07d53aff0000000000aa36a70500"
+          }
+        }
+      ],
+      "batchId": "2310"
+    }
+  ],
+  "batchId": "2310",
+  "values": [
+    {
+      "time": "2026-12-15T19:14:49.219Z",
+      "label": "Deposit amount in confidential token base units",
+      "value": "25000000"
+    },
+    {
+      "time": "2026-12-15T19:14:49.219Z",
+      "label": "Encrypted input handle",
+      "value": "0xafb8c9c1c1fb7632b7ee72ca90bc6012fe6700ca60000000000000aa36a70500"
+    },
+    {
+      "time": "2026-12-15T22:40:58.559Z",
+      "label": "Encrypted share balance handle",
+      "value": "0xacc9c922a9410d3253bc43124da43d519c6fe5b302ff0000000000aa36a70500"
+    },
+    {
+      "time": "2026-12-15T22:40:58.559Z",
+      "label": "Decrypted share balance in base units",
+      "value": "250000000"
+    }
+  ],
+  "batchState": 2,
+  "batchStateAt": "2026-12-15T19:27:10.871Z",
+  "batchHistory": [
+    {
+      "state": 0,
+      "time": "2026-12-15T19:15:05.090Z"
+    },
+    {
+      "state": 1,
+      "time": "2026-12-15T19:25:10.862Z"
+    },
+    {
+      "state": 2,
+      "time": "2026-12-15T19:27:10.871Z"
+    }
+  ],
+  "claimResult": {
+    "outcome": "already_claimed",
+    "checkedAt": "2026-12-15T22:38:24.029Z",
+    "batchId": "2310",
+    "beneficiary": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+    "transactionSender": "0xa90b53dd02b09eb978764ac136a6c59326bf78b7",
+    "contract": "0x5964855395836727Cf62E32d534B54Ccd855eB03",
+    "transactionHash": "0xa23353ff71dffe82921435ab177f10e2b902517a6e813df80e46093e17dbe787",
+    "blockNumber": "12344818",
+    "blockTime": "2026-12-15T19:29:12.000Z",
+    "events": [
+      {
+        "contract": "0x5964855395836727cf62e32d534b54ccd855eb03",
+        "name": "Claimed",
+        "args": {
+          "batchId": "2310",
+          "account": "0x95c694C18ef33bC9280a948E1c14F5bA07e62B83",
+          "amount": "0xed94e0cc88ba88d46aff0d4826f07efb28028fab15ff0000000000aa36a70500"
+        }
+      }
+    ],
+    "senderRole": "other_address"
+  },
+  "completedAt": "2026-12-15T22:40:58.559Z"
+}
