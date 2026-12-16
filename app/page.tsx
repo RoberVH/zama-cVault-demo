@@ -695,8 +695,8 @@ export default function Home() {
       <header className="shrink-0 border-b border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
           <div>
-            <div className="text-xs font-bold tracking-[.2em] text-zinc-500">ZAMA</div>
-            <div className="font-semibold">Confidential Vaults Demo Flow</div>
+            <div className="text-xs font-bold tracking-[.2em] text-zinc-500 "><span className="bg-yellow-300 text-zinc-900 p-1 ">ZAMA</span></div>
+            <div className="font-semibold my-1">Confidential Vaults Demo Flow</div>
           </div>
           <nav className="flex gap-6 text-sm font-medium">
             <button

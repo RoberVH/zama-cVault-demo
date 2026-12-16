@@ -66,7 +66,7 @@ export default function Recordings({ journals, onDownload, onDelete, onImport, b
             const isCollapsed = !expanded.has(journal.id)
             const title = journal.batchId ? `Batch #${journal.batchId}` : 'Deposit without batch ID'
             return (
-              <article id={`data_batchs_items${journal.id}`} key={journal.id} className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm ">
+              <article id={`data_batchs_items${journal.id}`} key={journal.id} className="rounded-3xl border border-zinc-200 bg-white p-3 shadow-sm ">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <h2 className="min-w-0 flex-1 text-sm font-semibold">
                     {title}{isCollapsed && journal.completedAt ? ` - ${new Date(journal.completedAt).toLocaleString()}` : ''}
@@ -76,7 +76,7 @@ export default function Recordings({ journals, onDownload, onDelete, onImport, b
                       <button
                         type="button"
                         onClick={() => onDownload(journal)}
-                        className="rounded-xl border border-zinc-300 px-4 py-2 text-xs font-semibold hover:bg-zinc-50"
+                        className="rounded-xl border border-zinc-300 px-4 py-1 text-xs font-semibold hover:bg-zinc-50"
                       >
                         Download JSON
                       </button>
@@ -84,7 +84,7 @@ export default function Recordings({ journals, onDownload, onDelete, onImport, b
                         type="button"
                         disabled={busy}
                         onClick={() => onDelete(journal)}
-                        className="rounded-xl bg-red-700 px-5 py-2 text-xs font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-xl bg-red-700 px-5 py-1 text-xs font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         Delete JSON
                       </button>
