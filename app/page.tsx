@@ -81,6 +81,7 @@ export default function Home() {
   const [waiting, setWaiting] = useState<{ title: string; detail: string } | null>(null)
   const [unresolved, setUnresolved] = useState(false)
   const [entries, setEntries] = useState<Entry[]>([])
+  const [openActivity, setOpenActivity] = useState<string | null>(null)
   const [shielded, setShielded] = useState(false)
   const [claimed, setClaimed] = useState(false)
   const [journals, setJournals] = useState<Journal[]>([])
@@ -310,6 +311,9 @@ export default function Home() {
   }
   function persist(journal: Journal) {
     const all = saveJournal(journal)
+    const previous = journalRef.current
+    const newEntry = journal.entries.find((entry) => previous?.id !== journal.id || !previous.entries.some((old) => old.time === entry.time && old.label === entry.label))
+    if (newEntry) setOpenActivity(`${newEntry.time}-${newEntry.label}`)
     journalRef.current = journal
     setJournals(all)
     setSelectedJournal(journal.id)
@@ -360,6 +364,7 @@ export default function Home() {
     const journal = journals.find((item) => item.id === id)
     if (!journal || !account || journal.account.toLowerCase() !== account.toLowerCase()) return
     journalRef.current = journal
+    setOpenActivity(null)
     setSelectedJournal(id)
     setEntries([...journal.entries].reverse())
     setBatch(journal.batchId === undefined ? undefined : BigInt(journal.batchId))
@@ -1211,8 +1216,11 @@ export default function Home() {
                       <div className="mt-4">
                         {entries.map((entry) => (
                           <div key={`${entry.time}-${entry.label}`} className="border-t-2 border-zinc-300 py-3 last:border-b-2">
-                            <p className="text-sm font-medium">{entry.label}</p>
+                            <button type="button" aria-expanded={openActivity === `${entry.time}-${entry.label}`} onClick={() => setOpenActivity((current) => current === `${entry.time}-${entry.label}` ? null : `${entry.time}-${entry.label}`)} className="flex w-full items-center justify-between gap-3 text-left text-sm font-medium">
+                              <span>{entry.label}</span><span aria-hidden="true">{openActivity === `${entry.time}-${entry.label}` ? '▾' : '▸'}</span>
+                            </button>
                             <p className="text-xs text-zinc-500">{new Date(entry.time).toLocaleString()}</p>
+                            {openActivity === `${entry.time}-${entry.label}` && <>
                             <p className="mt-1 text-xs">
                               {entry.status} · {entry.contractName}
                             </p>
@@ -1250,6 +1258,7 @@ export default function Home() {
                                 View account
                               </a>
                             </details>
+                            </>}
                           </div>
                         ))}
                       </div>

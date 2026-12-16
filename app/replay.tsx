@@ -68,8 +68,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     </div>
   )
 }
-function Events({ events, id, open, toggle }: { events?: EvidenceEvent[]; id: string; open: boolean; toggle: () => void }) {
+function Events({ events, id, open, toggle, hideUndecoded }: { events?: EvidenceEvent[]; id: string; open: boolean; toggle: () => void; hideUndecoded: boolean }) {
   if (!events?.length) return null
+  const visibleEvents = events.map(decodeSavedEvent).filter((event) => !hideUndecoded || event.name !== 'Unknown event')
   return (
     <div className="mt-5 rounded-xl border border-zinc-200">
       <button
@@ -79,13 +80,13 @@ function Events({ events, id, open, toggle }: { events?: EvidenceEvent[]; id: st
         onClick={toggle}
         className="flex w-full items-center justify-between gap-3 p-4 text-left text-sm font-semibold hover:bg-zinc-50"
       >
-        <span>Events from this transaction ({events.length})</span>
+        <span>Events from this transaction ({visibleEvents.length})</span>
         <span aria-hidden="true">{open ? '▾' : '▸'}</span>
       </button>
       {open && (
         <div id={id} className="space-y-4 border-t border-zinc-200 p-4">
-          {events.map((savedEvent, i) => {
-            const event = decodeSavedEvent(savedEvent)
+          {visibleEvents.length === 0 && <p className="text-sm text-zinc-500">No events to display.</p>}
+          {visibleEvents.map((event, i) => {
             return (
               <div key={i}>
                 <p className="text-sm font-semibold">{event.name}</p>
@@ -121,6 +122,8 @@ export default function Replay({
   const [selected, setSelected] = useState('')
   const [position, setPosition] = useState(0)
   const [opened, setOpened] = useState<Set<string>>(new Set())
+  const [openFrame, setOpenFrame] = useState<string | null>(null)
+  const [hideUndecoded, setHideUndecoded] = useState(false)
   const recordings = useMemo(
     () =>
       completedReplayRecordings([
@@ -137,6 +140,13 @@ export default function Replay({
     setSelected(key)
     setPosition(0)
     setOpened(new Set())
+    const selectedJournal = recordings.find((item) => item.key === key)?.journal
+    setOpenFrame(selectedJournal ? replayFrames(selectedJournal)[0]?.id ?? null : null)
+  }
+  function goToStep(index: number) {
+    const next = Math.max(0, Math.min(index, frames.length - 1))
+    setPosition(next)
+    setOpenFrame(frames[next]?.id ?? null)
   }
   function toggle(id: string) {
     setOpened((previous) => {
@@ -206,7 +216,7 @@ export default function Replay({
                 <li key={frame.id}>
                   <button
                     type="button"
-                    onClick={() => setPosition(i)}
+                    onClick={() => goToStep(i)}
                     aria-current={i === current ? 'step' : undefined}
                     className={`flex w-full items-start gap-3 rounded-xl p-3 text-left text-sm ${i === current ? 'bg-yellow-100 font-semibold' : i < current ? 'bg-zinc-50 text-zinc-700' : 'text-zinc-500 hover:bg-zinc-50'}`}
                   >
@@ -226,16 +236,20 @@ export default function Replay({
                 <p className="text-xs font-semibold tracking-widest text-zinc-400">PLAYBACK</p>
                 <p className="mt-1 text-sm">{frames.length ? `Step ${current + 1} of ${frames.length}` : 'No steps available'}</p>
               </div>
+              <label className="flex items-center gap-2 text-sm text-white">
+                <input type="checkbox" checked={hideUndecoded} onChange={(e) => setHideUndecoded(e.target.checked)} className="h-4 w-4 accent-yellow-300" />
+                Hide Undecoded Events
+              </label>
               <div className="flex gap-2">
                 <button
-                  onClick={() => setPosition((i) => Math.max(0, i - 1))}
+                  onClick={() => goToStep(current - 1)}
                   disabled={!frames.length || current === 0}
                   className="rounded-xl border border-zinc-600 px-4 py-2 text-sm disabled:opacity-40"
                 >
                   ← Back
                 </button>
                 <button
-                  onClick={() => setPosition((i) => Math.min(frames.length - 1, i + 1))}
+                  onClick={() => goToStep(current + 1)}
                   disabled={!frames.length || current === frames.length - 1}
                   className="rounded-xl bg-yellow-300 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-40"
                 >
@@ -263,8 +277,14 @@ export default function Replay({
                       </p>
                       <h3 className="mt-2 text-lg font-semibold">{frame.title}</h3>
                     </div>
-                    <time className="text-right text-xs text-zinc-500">{localTime(frame.time)}</time>
+                    <div className="flex items-start gap-4">
+                      <time className="text-right text-xs text-zinc-500">{localTime(frame.time)}</time>
+                      <button type="button" aria-label={`${openFrame === frame.id ? 'Collapse' : 'Expand'} ${frame.title}`} aria-expanded={openFrame === frame.id} onClick={() => setOpenFrame((previous) => previous === frame.id ? null : frame.id)} className="rounded p-1 text-zinc-600 hover:bg-zinc-100">
+                        <span aria-hidden="true">{openFrame === frame.id ? '▾' : '▸'}</span>
+                      </button>
+                    </div>
                   </div>
+                  {openFrame === frame.id && <>
                   {entry && (
                     <>
                       <dl className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -299,6 +319,7 @@ export default function Replay({
                         id={`events-${frame.id}`}
                         open={opened.has(frame.id)}
                         toggle={() => toggle(frame.id)}
+                        hideUndecoded={hideUndecoded}
                       />
                     </>
                   )}
@@ -339,9 +360,11 @@ export default function Replay({
                         id={`events-${frame.id}`}
                         open={opened.has(frame.id)}
                         toggle={() => toggle(frame.id)}
+                        hideUndecoded={hideUndecoded}
                       />
                     </>
                   )}
+                  </>}
                 </article>
               )
             })}
