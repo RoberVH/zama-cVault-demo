@@ -257,7 +257,8 @@ export default function Replay({
                 </button>
               </div>
             </div>
-            {frames.slice(0, current + 1).map((frame, i) => {
+            {frames.slice(0, current + 1).reverse().map((frame, index) => {
+              const i = current - index
               const entry = frame.kind === 'transaction' ? (frame.data as Journal['entries'][number]) : undefined
               const value = frame.kind === 'value' ? (frame.data as NonNullable<Journal['values']>[number]) : undefined
               const shareBalance = frame.kind === 'share-balance' ? (frame.data as { handle: string; balance: string }) : undefined
