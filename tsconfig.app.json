@@ -9,6 +9,7 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "types": ["node"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
