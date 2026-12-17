@@ -45,6 +45,8 @@ const USDC = '0x9b5Cd13b8eFbB58Dc25A05CF411D8056058aDFfF' as const
 const CUSDC = '0x7c5BF43B851c1dff1a4feE8dB225b87f2C223639' as const
 const BATCHER = '0x5964855395836727Cf62E32d534B54Ccd855eB03' as const
 const SHARE = '0x9A4Ae4951A756B4742ba3a330911af6c1502eA70' as const
+const VAULT = '0x8c309e5F28CA7fAdE124ac2436F8d476bd6C6f74' as const
+const vaultAbi = parseAbi(['function totalAssets() view returns (uint256)', 'function asset() view returns (address)'])
 const wrapper = parseAbi([
   'function wrap(address to, uint256 amount) returns (bytes32)',
   'function confidentialBalanceOf(address account) view returns (bytes32)',
@@ -63,6 +65,11 @@ type Wallet = EIP1193Provider & {
   on?: (event: string, cb: (...args: any[]) => void) => void
   removeListener?: (event: string, cb: (...args: any[]) => void) => void
 }
+function BalanceHandle({ value }: { value?: Hex | null }) {
+  if (value === undefined) return <span className="font-semibold text-zinc-900">—</span>
+  if (value === null) return <span className="font-semibold text-zinc-900">Unavailable</span>
+  return <span tabIndex={0} title={value} aria-label={`Encrypted handle ${value}`} className="cursor-help font-semibold text-zinc-900">{value.slice(0, 6)}…{value.slice(-4)}</span>
+}
 
 export default function Home() {
   const [account, setAccount] = useState<Address>()
@@ -75,6 +82,13 @@ export default function Home() {
   const [checkingBatch, setCheckingBatch] = useState(false)
   const [shares, setShares] = useState<string>()
   const [shareHandle, setShareHandle] = useState<string>()
+  const [cusdcBalance, setCusdcBalance] = useState<Hex | null>()
+  const [walletShareBalance, setWalletShareBalance] = useState<Hex | null>()
+  const [batcherBalance, setBatcherBalance] = useState<Hex | null>()
+  const [vaultBalance, setVaultBalance] = useState<string | null>()
+  const [displayShares, setDisplayShares] = useState<{ handle: Hex; value: string }>()
+  const [displayCusdc, setDisplayCusdc] = useState<{ handle: Hex; value: string; decimals: number }>()
+  const [decryptingBalance, setDecryptingBalance] = useState(false)
   const [phase, setPhase] = useState('Connect a wallet to begin')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -93,6 +107,7 @@ export default function Home() {
   const [recoveryHash, setRecoveryHash] = useState('')
   const journalRef = useRef<Journal | null>(null)
   const walletGeneration = useRef(0)
+  const balanceReadSequence = useRef(0)
   const [view, setView] = useState<'live' | 'replay' | 'recordings'>('live')
   const wallet = () => (window as unknown as { ethereum?: Wallet }).ethereum
 
@@ -212,9 +227,39 @@ export default function Home() {
     setBalance(amount)
     setDecimals(precision)
   }
+  async function refreshOverview(address?: Address) {
+    const sequence = ++balanceReadSequence.current
+    const generation = walletGeneration.current
+    const results = await Promise.allSettled([
+      address ? client.readContract({ address: CUSDC, abi: wrapper, functionName: 'confidentialBalanceOf', args: [address] }) : Promise.resolve(undefined),
+      address ? client.readContract({ address: SHARE, abi: wrapper, functionName: 'confidentialBalanceOf', args: [address] }) : Promise.resolve(undefined),
+      client.readContract({ address: CUSDC, abi: wrapper, functionName: 'confidentialBalanceOf', args: [BATCHER] }),
+      (async () => {
+        const [total, asset] = await Promise.all([
+          client.readContract({ address: VAULT, abi: vaultAbi, functionName: 'totalAssets' }),
+          client.readContract({ address: VAULT, abi: vaultAbi, functionName: 'asset' }),
+        ])
+        const precision = await client.readContract({ address: asset, abi: erc20Abi, functionName: 'decimals' })
+        return formatUnits(total, precision)
+      })(),
+    ])
+    if (sequence !== balanceReadSequence.current || generation !== walletGeneration.current) return
+    const [cusdc, share, holdings, total] = results
+    setCusdcBalance(cusdc.status === 'fulfilled' ? cusdc.value : null)
+    setDisplayCusdc(previous => cusdc.status === 'fulfilled' && previous?.handle === cusdc.value ? previous : undefined)
+    setWalletShareBalance(share.status === 'fulfilled' ? share.value : null)
+    setDisplayShares(previous => share.status === 'fulfilled' && previous?.handle === share.value ? previous : undefined)
+    setBatcherBalance(holdings.status === 'fulfilled' ? holdings.value : null)
+    setVaultBalance(total.status === 'fulfilled' ? total.value : null)
+  }
   useEffect(() => {
     if (account) refreshBalance(account).catch((e) => setError(String(e)))
     else setBalance(undefined)
+    setCusdcBalance(undefined)
+    setDisplayCusdc(undefined)
+    setWalletShareBalance(undefined)
+    setDisplayShares(undefined)
+    void refreshOverview(account)
   }, [account, chain])
   useEffect(() => {
     if (batch === undefined) return
@@ -545,6 +590,7 @@ export default function Home() {
     } catch {
       setError('Transaction confirmed, but the USDC balance could not be refreshed. Check your network and try again.')
     }
+    void refreshOverview(journal.account)
     return receipt
   }
   function isRejected(error: unknown): boolean {
@@ -688,12 +734,68 @@ export default function Home() {
       createConfig({ chains: [fheChain], publicClient: client, walletClient: signing(), relayers: { [fheChain.id]: web() } })
     )
   }
+  async function decryptOverviewShares() {
+    if (!account) return
+    const generation = walletGeneration.current
+    setDecryptingBalance(true)
+    setBusy(true)
+    setError('')
+    try {
+      const handle = await client.readContract({ address: SHARE, abi: wrapper, functionName: 'confidentialBalanceOf', args: [account] })
+      const service = await sdk()
+      setWaiting({ title: 'Decrypt cbbqUSDC', detail: 'Waiting for decryption. Your wallet may ask you to sign a permission.' })
+      const result = await service.decryption.decryptValues([{ encryptedValue: handle, contractAddress: SHARE }])
+      if (generation !== walletGeneration.current) return
+      const latest = await client.readContract({ address: SHARE, abi: wrapper, functionName: 'confidentialBalanceOf', args: [account] })
+      if (generation !== walletGeneration.current) return
+      setWalletShareBalance(latest)
+      if (latest !== handle) throw new Error('The share balance changed during decryption. Please decrypt it again.')
+      setDisplayShares({ handle, value: String(result[handle]) })
+    } catch (e) {
+      if (generation === walletGeneration.current) setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setDecryptingBalance(false)
+      setBusy(false)
+      setWaiting(null)
+    }
+  }
+  async function decryptOverviewCusdc() {
+    if (!account) return
+    const generation = walletGeneration.current
+    setDecryptingBalance(true)
+    setBusy(true)
+    setError('')
+    try {
+      const [handle, precision] = await Promise.all([
+        client.readContract({ address: CUSDC, abi: wrapper, functionName: 'confidentialBalanceOf', args: [account] }),
+        client.readContract({ address: CUSDC, abi: erc20Abi, functionName: 'decimals' }),
+      ])
+      const service = await sdk()
+      setWaiting({ title: 'Decrypt cUSDC', detail: 'Waiting for decryption. Your wallet may ask you to sign a permission.' })
+      const result = await service.decryption.decryptValues([{ encryptedValue: handle, contractAddress: CUSDC }])
+      if (generation !== walletGeneration.current) return
+      const latest = await client.readContract({ address: CUSDC, abi: wrapper, functionName: 'confidentialBalanceOf', args: [account] })
+      if (generation !== walletGeneration.current) return
+      setCusdcBalance(latest)
+      if (latest !== handle) {
+        setDisplayCusdc(undefined)
+        throw new Error('The cUSDC balance changed during decryption. Please decrypt it again.')
+      }
+      setDisplayCusdc({ handle, value: String(result[handle]), decimals: precision })
+    } catch (e) {
+      if (generation === walletGeneration.current) setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setDecryptingBalance(false)
+      setBusy(false)
+      setWaiting(null)
+    }
+  }
   const btn =
-    'rounded-xl bg-[#f5d90a] px-5 py-3 text-sm font-semibold text-zinc-950 hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-40'
+    'rounded-xl bg-[#f5d90a] px-5 py-2 text-xs font-semibold text-zinc-950 hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-40'
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-[#f7f7f2] text-zinc-900">
       <header className="shrink-0 border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3">
           <div>
             <div className="text-xs font-bold tracking-[.2em] text-zinc-500 "><span className="bg-yellow-300 text-zinc-900 p-1 ">ZAMA</span></div>
             <div className="font-semibold my-1">Confidential Vaults Demo Flow</div>
@@ -774,7 +876,7 @@ export default function Home() {
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-7xl px-6 py-12">
+        <div className="mx-auto max-w-7xl px-6 py-4">
           {view === 'replay' ? (
             <Replay journals={journals} imports={imports} examples={examples} examplesError={examplesError} />
           ) : view === 'recordings' ? (
@@ -788,10 +890,9 @@ export default function Home() {
             />
           ) : (
             <>
-              <div className="mb-9">
-                <div className="text-sm font-semibold text-zinc-500">EARN / SEPOLIA TESTNET</div>
-                <h1 className="mt-3 text-4xl font-semibold tracking-tight">Explore a confidential deposit</h1>
-                <p className="mt-3 max-w-2xl text-zinc-600">
+              <div className="mb-3">
+                <h1 className="mt-3 text-3xl font-semibold tracking-tight">Explore a confidential deposit</h1>
+                <p className="mt-3 max-w-1xl text-zinc-600">
                   Follow mock USDC as it is shielded, joined to a batch, and converted into confidential vault shares.
                 </p>
               </div>
@@ -804,24 +905,40 @@ export default function Home() {
                     </div>
                     <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium">Test assets</span>
                   </div>
-                  <div className="mt-7 grid gap-3 sm:grid-cols-2">
+                  <div className="mt-2 grid gap-3">
                     <div className="rounded-2xl bg-zinc-50 p-4">
-                      <p className="text-sm text-zinc-500">Mock USDC balance</p>
-                      <p className="mt-2 text-xl font-semibold">
-                        {balance === undefined ? '—' : formatUnits(balance, decimals)} USDC
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-zinc-50 p-4">
-                      <p className="text-sm text-zinc-500">Batch</p>
-                      <p className="mt-2 text-xl font-semibold">
+                      <p className="text-sm text-zinc-500">Batch: <span className="font-semibold text-zinc-900">
                         {batch === undefined
                           ? '—'
                           : `#${batch} · ${batchState === undefined ? 'Checking…' : (states[batchState] ?? 'Unknown')}`}
-                      </p>
+                      </span></p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-500 space-y-2">
+                        <p title={`ERC-20 Contract: ${USDC} `}>mockUSDC: <span className="font-semibold text-zinc-900">{balance === undefined ? '—' : formatUnits(balance, decimals)}</span></p>
+                        <p title={`ERC-7984 Contract: ${CUSDC} `}>cUSDC (encrypted): <BalanceHandle value={cusdcBalance} /></p>
+                        <p>
+                          <button type="button" className="underline underline-offset-2 disabled:opacity-50" disabled={!account || chain !== sepolia.id || decryptingBalance || busy} onClick={decryptOverviewCusdc}>
+                            Decrypt cUSDC
+                          </button>
+                          {displayCusdc && <span className="font-semibold text-zinc-900">: {formatUnits(BigInt(displayCusdc.value), displayCusdc.decimals)} </span>}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-500 space-y-2">
+                        <p title={`ERC-7984 Contract: ${SHARE} `}>cbbqUSDC (encrypted): <BalanceHandle value={walletShareBalance} /></p>
+                        <p>
+                          <button type="button" className="underline underline-offset-2 disabled:opacity-50" disabled={!account || chain !== sepolia.id || decryptingBalance || busy} onClick={decryptOverviewShares}>
+                            {decryptingBalance ? 'Decrypting cbbqUSDC…' : 'Decrypt cbbqUSDC'}
+                          </button>
+                          {displayShares && <span className="font-semibold text-zinc-900">: {formatUnits(BigInt(displayShares.value), 6)} </span>}
+                        </p>
+                        <p title={`ERC-4626 Contract: ${VAULT} `}>Steakhouse vault total: <span className="font-semibold text-zinc-900">{vaultBalance === undefined ? 'Loading…' : vaultBalance === null ? 'Unavailable' : `${vaultBalance} mockUSDC`}</span></p>
+                        <p title={`ERC-165 Batcher Contract: ${BATCHER}`}>Deposit Vault Batcher Confidential: <BalanceHandle value={batcherBalance} /></p>
+                      </div>
                     </div>
                   </div>
                   {account && (
-                    <div className="mt-5 rounded-2xl border border-zinc-200 p-4">
+                    <div className="mt-5 rounded-2xl border border-zinc-400 p-4">
                       <label className="block text-sm font-semibold" htmlFor="saved-deposit">
                         Resume a saved deposit
                       </label>
@@ -922,12 +1039,11 @@ export default function Home() {
                       Switch to Sepolia
                     </button>
                   )}
-                  <div className="mt-7 space-y-4">
-                    <div className="rounded-2xl border border-zinc-200 p-5">
+                  <div className="mt-7 space-y-2">
+                    <div id="data_card1" className="rounded-2xl border border-zinc-400 p-3 flex flex-row items-center">
                       <h3 className="font-semibold">1. Get mock USDC</h3>
-                      <p className="mt-1 text-sm text-zinc-500">Your wallet also needs Sepolia ETH for transaction fees.</p>
                       <button
-                        className={`${btn} mt-4`}
+                        className={`${btn}  ml-auto w-48`}
                         disabled={!account || chain !== sepolia.id || busy || unresolved || balance !== 0n}
                         onClick={() =>
                           run(async () => {
@@ -943,11 +1059,10 @@ export default function Home() {
                         Get 25 mock USDC
                       </button>
                     </div>
-                    <div className="rounded-2xl border border-zinc-200 p-5">
+                    <div id="data_card2" className="rounded-2xl border border-zinc-400 p-3 flex flex-row items-center">
                       <h3 className="font-semibold">2. Shield USDC</h3>
-                      <p className="mt-1 text-sm text-zinc-500">Approve and wrap 25 USDC. The shield amount is public.</p>
                       <button
-                        className={`${btn} mt-4`}
+                        className={`${btn} ml-auto w-48`}
                         disabled={
                           !account ||
                           chain !== sepolia.id ||
@@ -982,13 +1097,10 @@ export default function Home() {
                         Shield 25 USDC
                       </button>
                     </div>
-                    <div className="rounded-2xl border border-zinc-200 p-5">
+                    <div id="data_card3" className="rounded-2xl border border-zinc-400 p-3 flex flex-row items-center">
                       <h3 className="font-semibold">3. Join deposit batch</h3>
-                      <p className="mt-1 text-sm text-zinc-500">
-                        Encrypt the amount in your browser and send the confidential tokens to the batcher.
-                      </p>
                       <button
-                        className={`${btn} mt-4`}
+                        className={`${btn} ml-auto w-48`}
                         disabled={
                           !account ||
                           chain !== sepolia.id ||
@@ -1047,14 +1159,10 @@ export default function Home() {
                         Encrypt and join
                       </button>
                     </div>
-                    <div className="rounded-2xl border border-zinc-200 p-5">
-                      <h3 className="font-semibold">4. Settle and claim</h3>
-                      <p className="mt-1 text-sm text-zinc-500">
-                        The staging operator normally dispatches and settles the batch. A batch can take up to an hour to reach
-                        dispatch.
-                      </p>
+                    <div id="data_card4" className="rounded-2xl border border-zinc-400 p-3 grid grid-cols-1 gap-3 items-center sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                      <div><h3 className="font-semibold">4. Settle and claim</h3>
                       {batch !== undefined && (
-                        <div className="mt-4 text-sm text-zinc-600">
+                        <div className="mt-1 text-xs text-zinc-600">
                           <p>
                             Join time:{' '}
                             {entries.find((entry) => entry.label === 'Join batch')
@@ -1065,20 +1173,22 @@ export default function Home() {
                               : 'Time unavailable'}
                           </p>
                           <p className="mt-1" aria-live="polite">
-                            {lastChecked ? `Last checked: ${new Date(lastChecked).toLocaleString()}` : 'Checking batch status…'} ·
-                            Automatic checks every 15 seconds
+                            {lastChecked ? `Last checked: ${new Date(lastChecked).toLocaleString()}` : 'Checking batch status…'}
                           </p>
+                        </div>
+                      )}</div>
+                      {batch !== undefined ? (
                           <button
-                            className="mt-3 rounded-xl border border-zinc-300 px-4 py-2 font-semibold text-zinc-800 hover:bg-zinc-50 disabled:opacity-40"
+                            id="data_checkbatch"
+                            className="justify-self-center rounded-xl border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 disabled:opacity-40"
                             disabled={checkingBatch}
                             onClick={checkBatch}
                           >
                             {checkingBatch ? 'Checking…' : 'Check batch status'}
                           </button>
-                        </div>
-                      )}
+                      ) : <span />}
                       <button
-                        className={`${btn} mt-4`}
+                        className={`${btn} justify-self-end w-48 max-w-full`}
                         disabled={!account || busy || unresolved || batch === undefined || batchState !== 2 || claimed}
                         onClick={() =>
                           run(async () => {
@@ -1128,6 +1238,7 @@ export default function Home() {
                                 ],
                               })
                               persist({ ...j, claimResult })
+                              void refreshOverview(j.account)
                             }
                             setClaimed(true)
                             setPhase(
@@ -1141,13 +1252,10 @@ export default function Home() {
                         Check or claim shares
                       </button>
                     </div>
-                    <div className="rounded-2xl border border-zinc-200 p-5">
+                    <div id="data_card5" className="rounded-2xl border border-zinc-400 p-3 flex flex-row items-center">
                       <h3 className="font-semibold">5. Decrypt your position</h3>
-                      <p className="mt-1 text-sm text-zinc-500">
-                        Your wallet signs a permission to reveal your confidential share balance.
-                      </p>
-                      <button
-                        className={`${btn} mt-4`}
+                         <button
+                        className={`${btn} ml-auto w-48`}
                         disabled={!account || busy || unresolved || !claimed}
                         onClick={() =>
                           run(async () => {
@@ -1208,7 +1316,26 @@ export default function Home() {
                       </p>
                     )}
                   </div>
-                  <div className="rounded-3xl border border-zinc-200 bg-white p-6">
+
+                  {selectedJournal && (
+                    <div className="rounded-3xl border border-zinc-200 bg-white p-6">
+                      <h2 className="font-semibold">Recorded values</h2>
+                      {!journalRef.current?.values?.length ? (
+                        <p className="mt-3 text-sm text-zinc-500">No confidential values recorded for this deposit.</p>
+                      ) : (
+                        <div className="mt-3 space-y-3">
+                          {journalRef.current.values.map((value, index) => (
+                            <div key={`${value.time}-${index}`} className="text-xs">
+                              <p className="font-medium">{value.label}</p>
+                              <p className="text-zinc-500">{new Date(value.time).toLocaleString()}</p>
+                              <p className="mt-1 break-all">{value.value}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                                    <div className="rounded-3xl border border-zinc-200 bg-white p-6">
                     <h2 className="font-semibold">Transaction activity</h2>
                     {entries.length === 0 ? (
                       <p className="mt-4 text-sm text-zinc-500">Transactions will appear here as you progress.</p>
@@ -1264,24 +1391,6 @@ export default function Home() {
                       </div>
                     )}
                   </div>
-                  {selectedJournal && (
-                    <div className="rounded-3xl border border-zinc-200 bg-white p-6">
-                      <h2 className="font-semibold">Recorded values</h2>
-                      {!journalRef.current?.values?.length ? (
-                        <p className="mt-3 text-sm text-zinc-500">No confidential values recorded for this deposit.</p>
-                      ) : (
-                        <div className="mt-3 space-y-3">
-                          {journalRef.current.values.map((value, index) => (
-                            <div key={`${value.time}-${index}`} className="text-xs">
-                              <p className="font-medium">{value.label}</p>
-                              <p className="text-zinc-500">{new Date(value.time).toLocaleString()}</p>
-                              <p className="mt-1 break-all">{value.value}</p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
                 </aside>
               </div>
             </>
