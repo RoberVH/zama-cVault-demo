@@ -1322,25 +1322,7 @@ export default function Home() {
                     </label>
                   </div>
 
-                  {selectedJournal && (
-                    <div className="rounded-3xl border border-zinc-200 bg-white p-6">
-                      <h2 className="font-semibold">Recorded values</h2>
-                      {!journalRef.current?.values?.length ? (
-                        <p className="mt-3 text-sm text-zinc-500">No confidential values recorded for this deposit.</p>
-                      ) : (
-                        <div className="mt-3 space-y-3">
-                          {journalRef.current.values.map((value, index) => (
-                            <div key={`${value.time}-${index}`} className="text-xs">
-                              <p className="font-medium">{value.label}</p>
-                              <p className="text-zinc-500">{new Date(value.time).toLocaleString()}</p>
-                              <p className="mt-1 break-all">{value.value}</p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                                    <div className="rounded-3xl border border-zinc-200 bg-white p-6">
+                  <div className="rounded-3xl border border-zinc-200 bg-white p-6">
                     <h2 className="font-semibold">Transaction activity</h2>
                     {entries.length === 0 ? (
                       <p className="mt-4 text-sm text-zinc-500">Transactions will appear here as you progress.</p>
