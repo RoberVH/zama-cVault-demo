@@ -18,6 +18,7 @@ import {
 } from 'viem'
 import { sepolia } from 'viem/chains'
 import ShareBalance from './share-balance'
+import { parseJoinAmount } from './join-amount'
 import { AnnotatedText } from './address-labels'
 import Replay from './replay'
 import Recordings from './recordings'
@@ -121,6 +122,7 @@ export default function Home() {
   const [vaultBalance, setVaultBalance] = useState<string | null>()
   const [displayShares, setDisplayShares] = useState<{ handle: Hex; value: string; decimals: number }>()
   const [displayCusdc, setDisplayCusdc] = useState<{ handle: Hex; value: string; decimals: number }>()
+  const [joinInput, setJoinInput] = useState('')
   const [decryptingBalance, setDecryptingBalance] = useState(false)
   const [hideUndecoded, setHideUndecoded] = useState(false)
   const [phase, setPhase] = useState('Connect a wallet to begin')
@@ -358,6 +360,9 @@ export default function Home() {
     setDecryptingBalance(false)
     void refreshOverview(account)
   }, [account, chain])
+  useEffect(() => {
+    setJoinInput(displayCusdc && displayCusdc.handle === cusdcBalance ? formatUnits(BigInt(displayCusdc.value), displayCusdc.decimals) : '')
+  }, [displayCusdc?.handle, displayCusdc?.value, displayCusdc?.decimals, cusdcBalance, account, chain])
   async function checkBatch() {
     if (batch === undefined) return
     setCheckingBatch(true)
@@ -381,6 +386,8 @@ export default function Home() {
     }
   }
   const amount = 25n * 10n ** BigInt(decimals)
+  const joinBalance = displayCusdc && displayCusdc.handle === cusdcBalance ? displayCusdc : undefined
+  const joinAmount = joinBalance ? parseJoinAmount(joinInput, joinBalance.decimals, BigInt(joinBalance.value)) : undefined
   async function connect() {
     try {
       const p = wallet()
@@ -908,7 +915,7 @@ export default function Home() {
                 </p>
               </div>
               <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-                <section className="rounded-3xl border border-zinc-200 bg-white p-7 shadow-sm">
+                <section className="@container rounded-3xl border border-zinc-200 bg-white p-7 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <p className="text-xs font-bold tracking-widest text-zinc-500">STEAKHOUSE USDC HIGH YIELD</p>
@@ -1098,16 +1105,29 @@ export default function Home() {
                         Shield 25 USDC
                       </button>
                     </div>
-                    <div id="data_card3" className="rounded-2xl border border-zinc-400 p-3 flex flex-row items-center">
+                    <div id="data_card3" className="rounded-2xl border border-zinc-400 p-3 grid grid-cols-1 gap-3 items-center text-center @xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @xl:text-left">
                       <h3 className="font-semibold">3. Join deposit batch</h3>
+                      <div className="justify-self-center">
+                        <label htmlFor="join-amount" className="block text-xs text-zinc-600">Amount (cUSDC)</label>
+                        <input id="join-amount" type="text" inputMode="decimal" autoComplete="off" value={joinInput}
+                          onChange={(event) => { if (/^\d*(?:\.\d*)?$/.test(event.target.value)) setJoinInput(event.target.value) }}
+                          disabled={!joinBalance || busy || unresolved}
+                          aria-invalid={joinInput !== '' && joinAmount === undefined}
+                          aria-describedby="join-amount-help"
+                          className="mt-1 w-32 max-w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-center text-sm disabled:opacity-50" />
+                        <p id="join-amount-help" className="mt-1 text-xs text-zinc-500">
+                          {joinBalance ? `Min 1 · Max ${formatUnits(BigInt(joinBalance.value), joinBalance.decimals)}` : 'Waiting for cUSDC balance'}
+                        </p>
+                      </div>
                       <button
-                        className={`${btn} ml-auto w-48`}
+                        className={`${btn} justify-self-center @xl:justify-self-end w-48 max-w-full`}
                         disabled={
                           !account ||
                           chain !== sepolia.id ||
                           busy ||
                           unresolved ||
                           !shielded ||
+                          joinAmount === undefined ||
                           entries.some(
                             (entry) =>
                               entry.label === 'Join batch' &&
@@ -1119,14 +1139,17 @@ export default function Home() {
                         onClick={() =>
                           run(async () => {
                             setWaiting({ title: 'Join batch', detail: 'Preparing your confidential deposit…' })
-                            const rate = await client.readContract({ address: CUSDC, abi: wrapper, functionName: 'rate' })
-                            if (amount % rate !== 0n)
-                              throw new Error('The amount cannot be represented exactly in confidential token units.')
+                            if (!joinBalance || joinAmount === undefined) throw new Error('Enter an amount between 1 and your available cUSDC balance.')
+                            const currentHandle = await client.readContract({ address: CUSDC, abi: wrapper, functionName: 'confidentialBalanceOf', args: [account!] })
+                            if (currentHandle !== joinBalance.handle) {
+                              void refreshOverview(account!)
+                              throw new Error('Your cUSDC balance changed. Wait for it to refresh and choose the amount again.')
+                            }
                             const service = await sdk()
                             setPhase('Encrypting deposit amount…')
                             setWaiting({ title: 'Join batch', detail: 'Encrypting your deposit amount…' })
                             const encrypted = await service.encrypt({
-                              values: [{ type: 'euint64', value: amount / rate }],
+                              values: [{ type: 'euint64', value: joinAmount }],
                               contractAddress: CUSDC,
                               userAddress: account!,
                             })
@@ -1145,7 +1168,7 @@ export default function Home() {
                                 {
                                   time: new Date().toISOString(),
                                   label: 'Deposit amount in confidential token base units',
-                                  value: String(amount / rate),
+                                  value: String(joinAmount),
                                 },
                                 {
                                   time: new Date().toISOString(),
@@ -1160,7 +1183,7 @@ export default function Home() {
                         Encrypt and join
                       </button>
                     </div>
-                    <div id="data_card4" className="rounded-2xl border border-zinc-400 p-3 grid grid-cols-1 gap-3 items-center sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                    <div id="data_card4" className="rounded-2xl border border-zinc-400 p-3 grid grid-cols-1 gap-3 items-center text-center @xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @xl:text-left">
                       <div><h3 className="font-semibold">4. Settle and claim</h3>
                       {batch !== undefined && (
                         <div className="mt-1 text-xs text-zinc-600">
@@ -1187,9 +1210,9 @@ export default function Home() {
                           >
                             {checkingBatch ? 'Checking…' : 'Check batch status'}
                           </button>
-                      ) : <span />}
+                      ) : <span className="hidden @xl:block" />}
                       <button
-                        className={`${btn} justify-self-end w-48 max-w-full`}
+                        className={`${btn} justify-self-center @xl:justify-self-end w-48 max-w-full`}
                         disabled={!account || busy || unresolved || batch === undefined || batchState !== 2 || claimed}
                         onClick={() =>
                           run(async () => {
