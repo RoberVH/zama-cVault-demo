@@ -52,14 +52,17 @@ test("decodes saved confidential token logs and preserves unrecognized logs", ()
 });
 
 
-test("replay shows each recorded balance observation at the correct step", () => {
-  const journal: Journal = { version: 1, id: "balances", account: address, createdAt: "2026-01-01T00:00:00Z", entries: [{ label: "Shield", account: address, status: "confirmed", time: "2026-01-01T00:00:02Z" }], balanceHistory: [
-    { time: "2026-01-01T00:00:01Z", mock: { value: "1000000", decimals: 6 } },
-    { time: "2026-01-01T00:00:03Z", mock: { value: "0", decimals: 6 }, cusdc: { handle: "0x123", value: "1000000", decimals: 6 } },
+test("replay attaches balance observations to existing steps", () => {
+  const journal: Journal = { version: 1, id: "balances", account: address, createdAt: "2026-01-01T00:00:00Z", entries: [
+    { label: "Mint", account: address, status: "confirmed", time: "2026-01-01T00:00:01Z" },
+    { label: "Shield", account: address, status: "confirmed", time: "2026-01-01T00:00:03Z" },
+  ], balanceHistory: [
+    { time: "2026-01-01T00:00:02Z", stepTime: "2026-01-01T00:00:01Z", mock: { value: "1000000", decimals: 6 } },
+    { time: "2026-01-01T00:00:04Z", stepTime: "2026-01-01T00:00:03Z", mock: { value: "0", decimals: 6 }, cusdc: { handle: "0x123", value: "1000000", decimals: 6 } },
   ] };
   const frames = replayFrames(journal);
-  assert.deepEqual(frames.map(frame => frame.kind), ["balance", "transaction", "balance"]);
-  assert.equal(replayBalance(frames, 1)?.mock?.value, "1000000");
-  assert.equal(replayBalance(frames, 2)?.cusdc?.value, "1000000");
+  assert.deepEqual(frames.map(frame => frame.kind), ["transaction", "transaction"]);
+  assert.equal(replayBalance(frames, 0)?.mock?.value, "1000000");
+  assert.equal(replayBalance(frames, 1)?.cusdc?.value, "1000000");
   assert.equal(replayBalance(replayFrames({ ...journal, balanceHistory: undefined }), 0), undefined);
 });

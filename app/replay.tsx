@@ -7,7 +7,7 @@ import ShareBalance from './share-balance'
 import { AnnotatedText, addressLabel, useWalletLabels } from './address-labels'
 import { isFlowCompleted, joinDetails, type BalanceSnapshot, type EvidenceEvent, type Journal } from './journal'
 
-type Frame = { id: string; time: string; title: string; kind: 'transaction' | 'value' | 'share-balance' | 'batch' | 'claim' | 'balance'; data: unknown }
+type Frame = { id: string; time: string; title: string; kind: 'transaction' | 'value' | 'share-balance' | 'batch' | 'claim'; data: unknown; balance?: BalanceSnapshot }
 const states = ['Pending', 'Dispatched', 'Finalized', 'Canceled']
 const localTime = (time?: string) => (time && !Number.isNaN(Date.parse(time)) ? new Date(time).toLocaleString() : 'Unavailable')
 
@@ -39,7 +39,6 @@ export function replayFrames(journal: Journal): Frame[] {
       data: item,
     })
   )
-  ;(journal.balanceHistory ?? []).forEach((snapshot, i) => frames.push({ id: `balance-${i}`, time: snapshot.time, title: 'Balances updated', kind: 'balance', data: snapshot }))
   if (journal.claimResult)
     frames.push({
       id: 'claim',
@@ -48,12 +47,20 @@ export function replayFrames(journal: Journal): Frame[] {
       kind: 'claim',
       data: journal.claimResult,
     })
-  return frames.sort((a, b) => (Date.parse(a.time) || 0) - (Date.parse(b.time) || 0))
+  frames.sort((a, b) => (Date.parse(a.time) || 0) - (Date.parse(b.time) || 0))
+  for (const snapshot of journal.balanceHistory ?? []) {
+    if (!frames.length) break
+    const time = Date.parse(snapshot.stepTime ?? snapshot.time)
+    let index = -1
+    for (let i = 0; i < frames.length; i++) if (Date.parse(frames[i].time) <= time) index = i
+    frames[Math.max(0, index)].balance = snapshot
+  }
+  return frames
 }
 
 export function replayBalance(frames: Frame[], position: number): BalanceSnapshot | undefined {
   for (let i = Math.min(position, frames.length - 1); i >= 0; i--) {
-    if (frames[i].kind === 'balance') return frames[i].data as BalanceSnapshot
+    if (frames[i].balance) return frames[i].balance
   }
   return undefined
 }
@@ -362,7 +369,6 @@ export default function Replay({
                       />
                     </>
                   )}
-                  {frame.kind === 'balance' && <p className="mt-4 text-sm text-zinc-600">The balances shown above were recorded at this step.</p>}
                   {value && <p className="mt-4 break-all rounded-xl bg-zinc-50 p-4 font-mono text-sm">{value.value}</p>}
                   {shareBalance && <ShareBalance handle={shareBalance.handle} balance={shareBalance.balance} />}
                   {state && (

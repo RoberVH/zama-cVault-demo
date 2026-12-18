@@ -36,6 +36,7 @@ export type Entry = {
 };
 export type BalanceSnapshot = {
   time: string;
+  stepTime?: string;
   mock?: { value: string; decimals: number };
   cusdc?: { handle: string; value?: string; decimals: number };
   shares?: { handle: string; value?: string; decimals: number };
@@ -74,9 +75,19 @@ export function recordShareBalance(journal: Journal, handle: string, balance: st
 }
 export function recordBalanceSnapshot(journal: Journal, snapshot: BalanceSnapshot): Journal {
   const history = journal.balanceHistory ?? [];
+  const times = [
+    ...journal.entries.filter(entry => entry.status === "confirmed" || entry.status === "submitted").map(entry => entry.time),
+    ...(journal.values ?? []).map(value => value.time),
+    ...(journal.batchHistory ?? []).map(item => item.time),
+    ...(journal.claimResult ? [journal.claimResult.checkedAt] : []),
+  ].filter(time => Date.parse(time) <= Date.parse(snapshot.time)).sort((a, b) => Date.parse(a) - Date.parse(b));
+  const current = { ...snapshot, stepTime: times.at(-1) };
   const previous = history.at(-1);
-  if (previous && JSON.stringify({ ...previous, time: "" }) === JSON.stringify({ ...snapshot, time: "" })) return journal;
-  return { ...journal, balanceHistory: [...history, snapshot] };
+  if (previous?.stepTime === current.stepTime) {
+    if (JSON.stringify({ ...previous, time: "" }) === JSON.stringify({ ...current, time: "" })) return journal;
+    return { ...journal, balanceHistory: [...history.slice(0, -1), current] };
+  }
+  return { ...journal, balanceHistory: [...history, current] };
 }
 export function joinDetails(journal: Journal): Entry | undefined {
   return journal.entries.find(entry => entry.label === "Join batch" && (entry.status === "confirmed" || entry.status === "submitted"));
@@ -133,7 +144,7 @@ export function isJournal(value: unknown): value is Journal {
   return j.version === 1 && typeof j.id === "string" && typeof j.account === "string" && typeof j.createdAt === "string"
     && Array.isArray(j.entries) && j.entries.every(e => object(e) && typeof e.time === "string" && typeof e.label === "string" && typeof e.account === "string" && typeof e.status === "string" && events(e.events))
     && (j.values === undefined || Array.isArray(j.values) && j.values.every(v => object(v) && typeof v.time === "string" && typeof v.label === "string" && typeof v.value === "string"))
-    && (j.balanceHistory === undefined || Array.isArray(j.balanceHistory) && j.balanceHistory.every(v => object(v) && typeof v.time === "string" && [v.mock, v.cusdc, v.shares].every((entry, i) => entry === undefined || object(entry) && Number.isInteger(entry.decimals) && (entry.decimals as number) >= 0 && (entry.decimals as number) <= 255 && (i === 0 ? typeof entry.value === "string" && /^\d+$/.test(entry.value) : typeof entry.handle === "string" && (entry.value === undefined || typeof entry.value === "string" && /^\d+$/.test(entry.value))))))
+    && (j.balanceHistory === undefined || Array.isArray(j.balanceHistory) && j.balanceHistory.every(v => object(v) && typeof v.time === "string" && (v.stepTime === undefined || typeof v.stepTime === "string") && [v.mock, v.cusdc, v.shares].every((entry, i) => entry === undefined || object(entry) && Number.isInteger(entry.decimals) && (entry.decimals as number) >= 0 && (entry.decimals as number) <= 255 && (i === 0 ? typeof entry.value === "string" && /^\d+$/.test(entry.value) : typeof entry.handle === "string" && (entry.value === undefined || typeof entry.value === "string" && /^\d+$/.test(entry.value))))))
     && (j.batchHistory === undefined || Array.isArray(j.batchHistory) && j.batchHistory.every(v => object(v) && typeof v.time === "string" && typeof v.state === "number"))
     && (j.claimResult === undefined || object(j.claimResult) && typeof j.claimResult.checkedAt === "string" && typeof j.claimResult.transactionHash === "string" && typeof j.claimResult.beneficiary === "string" && typeof j.claimResult.transactionSender === "string" && typeof j.claimResult.contract === "string" && events(j.claimResult.events));
 }

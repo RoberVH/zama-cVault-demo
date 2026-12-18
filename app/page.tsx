@@ -69,10 +69,20 @@ type Wallet = EIP1193Provider & {
   on?: (event: string, cb: (...args: any[]) => void) => void
   removeListener?: (event: string, cb: (...args: any[]) => void) => void
 }
-function BalanceHandle({ value }: { value?: Hex | null }) {
+function BalanceHandle({ value, onDecrypt }: { value?: Hex | null; onDecrypt?: () => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false) }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', escape) }
+  }, [open])
   if (value === undefined) return <span className="font-semibold text-zinc-900">—</span>
   if (value === null) return <span className="font-semibold text-zinc-900">Unavailable</span>
-  return <span tabIndex={0} title={value} aria-label={`Encrypted handle ${value}`} className="cursor-help font-semibold text-zinc-900">{value.slice(0, 6)}…{value.slice(-4)}</span>
+  return <span ref={ref} className="relative" onContextMenu={event => { if (onDecrypt) { event.preventDefault(); setOpen(true) } }}><span tabIndex={0} title={value} aria-label={`Encrypted handle ${value}`} className="cursor-help font-semibold text-zinc-900">{value.slice(0, 6)}…{value.slice(-4)}</span>{onDecrypt && <><button type="button" aria-label="Balance decryption options" aria-expanded={open} onClick={() => setOpen(!open)} className="rounded px-1 text-zinc-600 hover:bg-zinc-200">⋯</button>{open && <span className="absolute right-0 z-10 mt-5 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg"><button type="button" onClick={() => { setOpen(false); onDecrypt() }} className="whitespace-nowrap rounded px-3 py-2 text-sm text-zinc-900 hover:bg-zinc-100">Decrypt balance</button></span>}</>}</span>
 }
 
 
@@ -269,7 +279,7 @@ export default function Home() {
     setBalance(amount)
     setDecimals(precision)
   }
-  async function refreshOverview(address?: Address) {
+  async function refreshOverview(address?: Address, decrypt: ('cusdc' | 'shares')[] = []) {
     const sequence = ++balanceReadSequence.current
     const generation = walletGeneration.current
     const results = await Promise.allSettled([
@@ -314,22 +324,20 @@ export default function Home() {
       const entry = snapshot[key]
       if (!entry) { cache[key] = undefined; return }
       if (cache[key]?.handle !== entry.handle) cache[key] = undefined
-      if (!cache[key]) {
-        if (/^0x0{64}$/i.test(entry.handle)) cache[key] = { handle: entry.handle as Hex, value: '0', decimals: entry.decimals }
-        else {
-          const service = await sdk()
-          const result = await service.decryption.decryptValues([{ encryptedValue: entry.handle as Hex, contractAddress: token }])
-          if (!valid()) return
-          if (result[entry.handle as Hex] === undefined) throw new Error('No decrypted balance was returned.')
-          cache[key] = { handle: entry.handle as Hex, value: String(result[entry.handle as Hex]), decimals: entry.decimals }
-        }
+      if (!cache[key] && /^0x0{64}$/i.test(entry.handle)) cache[key] = { handle: entry.handle as Hex, value: '0', decimals: entry.decimals }
+      if (!cache[key] && decrypt.includes(key)) {
+        const service = await sdk()
+        const result = await service.decryption.decryptValues([{ encryptedValue: entry.handle as Hex, contractAddress: token }])
+        if (!valid()) return
+        if (result[entry.handle as Hex] === undefined) throw new Error('No decrypted balance was returned.')
+        cache[key] = { handle: entry.handle as Hex, value: String(result[entry.handle as Hex]), decimals: entry.decimals }
       }
       entry.value = cache[key]?.value
     }
     setDisplayCusdc(cache.cusdc?.handle === cusdcHandle ? cache.cusdc : undefined)
     setDisplayShares(cache.shares?.handle === shareHandle ? cache.shares : undefined)
     if (address && chain === sepolia.id) {
-      const needsDecrypt = [snapshot.cusdc, snapshot.shares].some((entry, i) => entry && !/^0x0{64}$/i.test(entry.handle) && (i === 0 ? cache.cusdc : cache.shares)?.handle !== entry.handle)
+      const needsDecrypt = [snapshot.cusdc, snapshot.shares].some((entry, i) => entry && decrypt.includes(i === 0 ? 'cusdc' : 'shares') && !/^0x0{64}$/i.test(entry.handle) && (i === 0 ? cache.cusdc : cache.shares)?.handle !== entry.handle)
       if (needsDecrypt) setDecryptingBalance(true)
       try {
         const failures: string[] = []
@@ -474,7 +482,7 @@ export default function Home() {
     setError('')
     setPhase(account ? 'Select a deposit or start a new one.' : 'Connect a wallet to begin')
   }
-  function selectJournal(id: string) {
+  function selectJournal(id: string, decrypt = false) {
     if (!id) {
       clearSelection()
       return
@@ -502,7 +510,7 @@ export default function Home() {
         : 'Recovery selected. Check any unresolved transaction before continuing.'
     )
     refreshBalance(journal.account).catch((e) => setError(e instanceof Error ? e.message : String(e)))
-    void refreshOverview(journal.account)
+    void refreshOverview(journal.account, decrypt ? ['cusdc', 'shares'] : [])
   }
   useEffect(() => {
     if (!account || busy) return
@@ -934,11 +942,11 @@ export default function Home() {
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-500 space-y-2">
                         <p title={`ERC-20 Contract: ${USDC} `}>mockUSDC: <span className="font-semibold text-zinc-900">{balance === undefined ? '—' : formatUnits(balance, decimals)}</span></p>
-                        <p title={`ERC-7984 Contract: ${CUSDC} `}>cUSDC (encrypted): <BalanceHandle value={cusdcBalance} /></p>
+                        <p title={`ERC-7984 Contract: ${CUSDC} `}>cUSDC (encrypted): <BalanceHandle value={cusdcBalance} onDecrypt={account && chain === sepolia.id && !busy ? () => void refreshOverview(account, ['cusdc']) : undefined} /></p>
                         <p>Decrypted: <span className="font-semibold text-zinc-900">{displayCusdc ? formatUnits(BigInt(displayCusdc.value), displayCusdc.decimals) : decryptingBalance ? 'Decrypting…' : 'Unavailable'}</span></p>
                       </div>
                       <div className="rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-500 space-y-2">
-                        <p title={`ERC-7984 Contract: ${SHARE} `}>cbbqUSDC (encrypted): <BalanceHandle value={walletShareBalance} /></p>
+                        <p title={`ERC-7984 Contract: ${SHARE} `}>cbbqUSDC (encrypted): <BalanceHandle value={walletShareBalance} onDecrypt={account && chain === sepolia.id && !busy ? () => void refreshOverview(account, ['shares']) : undefined} /></p>
                         <p>Decrypted: <span className="font-semibold text-zinc-900">{displayShares ? formatUnits(BigInt(displayShares.value), displayShares.decimals) : decryptingBalance ? 'Decrypting…' : 'Unavailable'}</span></p>
                         <CopyableOverview label="Steakhouse vault total" title={`ERC-4626 Contract: ${VAULT} `} value={vaultBalance == null ? undefined : `${vaultBalance} mockUSDC`}><span className="font-semibold text-zinc-900">{vaultBalance === undefined ? 'Loading…' : vaultBalance === null ? 'Unavailable' : `${vaultBalance} mockUSDC`}</span></CopyableOverview>
                         <CopyableOverview label="Deposit Vault Batcher Confidential" title={`ERC-165 Batcher Contract: ${BATCHER}`} value={batcherBalance}><BalanceHandle value={batcherBalance} /></CopyableOverview>
@@ -954,7 +962,7 @@ export default function Home() {
                         id="saved-deposit"
                         className="mt-2 w-full rounded-lg border border-zinc-300 bg-white p-2 text-sm"
                         value={journals.some((j) => j.id === selectedJournal && !isFlowCompleted(j)) ? selectedJournal : ''}
-                        onChange={(e) => selectJournal(e.target.value)}
+                        onChange={(e) => selectJournal(e.target.value, true)}
                         disabled={busy || unresolved}
                       >
                         <option value="">Select a deposit</option>
@@ -1116,7 +1124,7 @@ export default function Home() {
                           aria-describedby="join-amount-help"
                           className="mt-1 w-32 max-w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-center text-sm disabled:opacity-50" />
                         <p id="join-amount-help" className="mt-1 text-xs text-zinc-500">
-                          {joinBalance ? `Min 1 · Max ${formatUnits(BigInt(joinBalance.value), joinBalance.decimals)}` : 'Waiting for cUSDC balance'}
+                          {joinBalance ? `Min 1 · Max ${formatUnits(BigInt(joinBalance.value), joinBalance.decimals)}` : 'Decrypt cUSDC balance using its menu'}
                         </p>
                       </div>
                       <button
@@ -1143,7 +1151,7 @@ export default function Home() {
                             const currentHandle = await client.readContract({ address: CUSDC, abi: wrapper, functionName: 'confidentialBalanceOf', args: [account!] })
                             if (currentHandle !== joinBalance.handle) {
                               void refreshOverview(account!)
-                              throw new Error('Your cUSDC balance changed. Wait for it to refresh and choose the amount again.')
+                              throw new Error('Your cUSDC balance changed. Decrypt the balance again and choose the amount.')
                             }
                             const service = await sdk()
                             setPhase('Encrypting deposit amount…')
@@ -1300,6 +1308,11 @@ export default function Home() {
                             setWaiting(null)
                             setShareHandle(handle)
                             setShares(String(result[handle]))
+                            const precision = overviewRef.current?.snapshot.shares?.decimals ?? 6
+                            const decryptedShares = { handle, value: String(result[handle]), decimals: precision }
+                            decryptCache.current.shares = decryptedShares
+                            setWalletShareBalance(handle)
+                            setDisplayShares(decryptedShares)
                             const journal = journalRef.current
                             if (journal) {
                               const updated = recordShareBalance(
@@ -1308,7 +1321,9 @@ export default function Home() {
                                 String(result[handle]),
                                 new Date().toISOString()
                               )
-                              if (updated !== journal) persist(updated)
+                              const previousSnapshot = overviewRef.current?.snapshot
+                              const withBalance = previousSnapshot ? recordBalanceSnapshot(updated, { ...previousSnapshot, time: new Date().toISOString(), shares: decryptedShares }) : updated
+                              if (withBalance !== journal) persist(withBalance)
                             }
                             setPhase('Position decrypted. This flow is complete.')
                           })

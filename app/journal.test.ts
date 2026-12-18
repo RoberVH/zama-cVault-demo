@@ -125,5 +125,19 @@ test("balance observations record changes without duplicating unchanged values",
   const recorded = recordBalanceSnapshot(journal, first);
   assert.equal(recordBalanceSnapshot(recorded, { ...first, time: "later" }), recorded);
   const changed = recordBalanceSnapshot(recorded, { ...first, time: "changed", cusdc: { ...first.cusdc, value: "3" } });
-  assert.deepEqual(changed.balanceHistory?.map(snapshot => snapshot.time), ["first", "changed"]);
+  assert.deepEqual(changed.balanceHistory?.map(snapshot => snapshot.time), ["changed"]);
+});
+
+test("balance snapshots update the current step while preserving earlier steps", () => {
+  const account = "0x0000000000000000000000000000000000000001" as const;
+  const firstEntry: Entry = { label: "Mint", time: "2026-01-01T00:00:01Z", account, status: "confirmed" };
+  const secondEntry: Entry = { label: "Shield", time: "2026-01-01T00:00:03Z", account, status: "confirmed" };
+  const journal: Journal = { version: 1, id: "one", account, createdAt: "2026-01-01T00:00:00Z", entries: [firstEntry] };
+  const first = recordBalanceSnapshot(journal, { time: "2026-01-01T00:00:02Z", mock: { value: "1", decimals: 6 } });
+  const second = recordBalanceSnapshot({ ...first, entries: [firstEntry, secondEntry] }, { time: "2026-01-01T00:00:04Z", mock: { value: "0", decimals: 6 }, cusdc: { handle: "0x123", decimals: 6 } });
+  const decrypted = recordBalanceSnapshot(second, { time: "2026-01-01T00:00:05Z", mock: { value: "0", decimals: 6 }, cusdc: { handle: "0x123", value: "1", decimals: 6 } });
+  assert.equal(decrypted.balanceHistory?.length, 2);
+  assert.equal(decrypted.balanceHistory?.[0].mock?.value, "1");
+  assert.equal(decrypted.balanceHistory?.[1].cusdc?.value, "1");
+  assert.equal(decrypted.balanceHistory?.[1].stepTime, secondEntry.time);
 });
