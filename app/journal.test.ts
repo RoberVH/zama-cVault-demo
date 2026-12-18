@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activeJournalForTransaction, completedRecording, deleteCompletedJournal, isFlowCompleted, joinDetails, jsonSafe, makeClaimResult, readJournals, recordShareBalance, recordingFilename, saveJournal, type Entry, type Journal } from "./journal";
+import { activeJournalForTransaction, completedRecording, deleteCompletedJournal, isFlowCompleted, joinDetails, jsonSafe, makeClaimResult, readJournals, recordBalanceSnapshot, recordShareBalance, recordingFilename, saveJournal, type Entry, type Journal } from "./journal";
 
 test("recovery records are updated without losing other deposits", () => {
   const data = new Map<string, string>();
@@ -116,4 +116,14 @@ test("deleting a completed recording preserves other and unfinished deposits", (
   assert.deepEqual(deleteCompletedJournal("completed").map(j => j.id), ["unfinished", "other"]);
   assert.deepEqual(readJournals().map(j => j.id), ["unfinished", "other"]);
   assert.throws(() => deleteCompletedJournal("completed"), /no longer exists/);
+});
+
+
+test("balance observations record changes without duplicating unchanged values", () => {
+  const journal: Journal = { version: 1, id: "balances", account: "0x0000000000000000000000000000000000000001", createdAt: "start", entries: [] };
+  const first = { time: "first", mock: { value: "1000000", decimals: 6 }, cusdc: { handle: "0x123", value: "2", decimals: 6 } };
+  const recorded = recordBalanceSnapshot(journal, first);
+  assert.equal(recordBalanceSnapshot(recorded, { ...first, time: "later" }), recorded);
+  const changed = recordBalanceSnapshot(recorded, { ...first, time: "changed", cusdc: { ...first.cusdc, value: "3" } });
+  assert.deepEqual(changed.balanceHistory?.map(snapshot => snapshot.time), ["first", "changed"]);
 });

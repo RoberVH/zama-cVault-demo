@@ -1,11 +1,12 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { formatUnits } from 'viem'
 import { decodeSavedEvent } from './events'
 import ShareBalance from './share-balance'
-import { isFlowCompleted, joinDetails, type EvidenceEvent, type Journal } from './journal'
+import { isFlowCompleted, joinDetails, type BalanceSnapshot, type EvidenceEvent, type Journal } from './journal'
 
-type Frame = { id: string; time: string; title: string; kind: 'transaction' | 'value' | 'share-balance' | 'batch' | 'claim'; data: unknown }
+type Frame = { id: string; time: string; title: string; kind: 'transaction' | 'value' | 'share-balance' | 'batch' | 'claim' | 'balance'; data: unknown }
 const states = ['Pending', 'Dispatched', 'Finalized', 'Canceled']
 const localTime = (time?: string) => (time && !Number.isNaN(Date.parse(time)) ? new Date(time).toLocaleString() : 'Unavailable')
 
@@ -37,6 +38,7 @@ export function replayFrames(journal: Journal): Frame[] {
       data: item,
     })
   )
+  ;(journal.balanceHistory ?? []).forEach((snapshot, i) => frames.push({ id: `balance-${i}`, time: snapshot.time, title: 'Balances updated', kind: 'balance', data: snapshot }))
   if (journal.claimResult)
     frames.push({
       id: 'claim',
@@ -46,6 +48,39 @@ export function replayFrames(journal: Journal): Frame[] {
       data: journal.claimResult,
     })
   return frames.sort((a, b) => (Date.parse(a.time) || 0) - (Date.parse(b.time) || 0))
+}
+
+export function replayBalance(frames: Frame[], position: number): BalanceSnapshot | undefined {
+  for (let i = Math.min(position, frames.length - 1); i >= 0; i--) {
+    if (frames[i].kind === 'balance') return frames[i].data as BalanceSnapshot
+  }
+  return undefined
+}
+
+const USDC = '0x9b5Cd13b8eFbB58Dc25A05CF411D8056058aDFfF'
+const CUSDC = '0x7c5BF43B851c1dff1a4feE8dB225b87f2C223639'
+const SHARE = '0x9A4Ae4951A756B4742ba3a330911af6c1502eA70'
+function RecordedHandle({ value }: { value?: string }) {
+  return value ? <span tabIndex={0} title={value} aria-label={`Encrypted handle ${value}`} className="cursor-help font-semibold text-zinc-900">{value.slice(0, 6)}…{value.slice(-4)}</span> : <span className="font-semibold text-zinc-900">Unavailable</span>
+}
+function amount(value?: string, decimals?: number) {
+  try { return value !== undefined && decimals !== undefined ? formatUnits(BigInt(value), decimals) : 'Unavailable' } catch { return 'Unavailable' }
+}
+function RecordedBalances({ snapshot }: { snapshot?: BalanceSnapshot }) {
+  return <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+    <h2 className="font-semibold">Recorded balances</h2>
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="space-y-2 rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-500">
+        <p title={`ERC-20 Contract: ${USDC} `}>mockUSDC: <span className="font-semibold text-zinc-900">{amount(snapshot?.mock?.value, snapshot?.mock?.decimals)}</span></p>
+        <p title={`ERC-7984 Contract: ${CUSDC} `}>cUSDC (encrypted): <RecordedHandle value={snapshot?.cusdc?.handle} /></p>
+        <p>Decrypted: <span className="font-semibold text-zinc-900">{amount(snapshot?.cusdc?.value, snapshot?.cusdc?.decimals)}</span></p>
+      </div>
+      <div className="space-y-2 rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-500">
+        <p title={`ERC-7984 Contract: ${SHARE} `}>cbbqUSDC (encrypted): <RecordedHandle value={snapshot?.shares?.handle} /></p>
+        <p>Decrypted: <span className="font-semibold text-zinc-900">{amount(snapshot?.shares?.value, snapshot?.shares?.decimals)}</span></p>
+      </div>
+    </div>
+  </section>
 }
 
 function Explorer({ value, type = 'address' }: { value: string; type?: 'address' | 'tx' }) {
@@ -257,6 +292,7 @@ export default function Replay({
                 </button>
               </div>
             </div>
+            <RecordedBalances snapshot={replayBalance(frames, current)} />
             {frames.slice(0, current + 1).reverse().map((frame, index) => {
               const i = current - index
               const entry = frame.kind === 'transaction' ? (frame.data as Journal['entries'][number]) : undefined
@@ -324,6 +360,7 @@ export default function Replay({
                       />
                     </>
                   )}
+                  {frame.kind === 'balance' && <p className="mt-4 text-sm text-zinc-600">The balances shown above were recorded at this step.</p>}
                   {value && <p className="mt-4 break-all rounded-xl bg-zinc-50 p-4 font-mono text-sm">{value.value}</p>}
                   {shareBalance && <ShareBalance handle={shareBalance.handle} balance={shareBalance.balance} />}
                   {state && (

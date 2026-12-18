@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { encodeAbiParameters, encodeEventTopics, parseAbi, type Address, type Hex } from "viem";
-import { completedReplayRecordings, replayFrames } from "./replay";
+import { completedReplayRecordings, replayBalance, replayFrames } from "./replay";
 import { decodeEvidence, decodeSavedEvent, hasMatchingClaim } from "./events";
 import type { Journal } from "./journal";
 
@@ -49,4 +49,17 @@ test("decodes saved confidential token logs and preserves unrecognized logs", ()
   assert.equal(decoded.name, "Wrap");
   assert.equal((decoded.args as { roundedAmount: string }).roundedAmount, "25");
   assert.equal(decodeEvidence(address, "0x", [`0x${"ff".repeat(32)}`]).name, "Unknown event");
+});
+
+
+test("replay shows each recorded balance observation at the correct step", () => {
+  const journal: Journal = { version: 1, id: "balances", account: address, createdAt: "2026-01-01T00:00:00Z", entries: [{ label: "Shield", account: address, status: "confirmed", time: "2026-01-01T00:00:02Z" }], balanceHistory: [
+    { time: "2026-01-01T00:00:01Z", mock: { value: "1000000", decimals: 6 } },
+    { time: "2026-01-01T00:00:03Z", mock: { value: "0", decimals: 6 }, cusdc: { handle: "0x123", value: "1000000", decimals: 6 } },
+  ] };
+  const frames = replayFrames(journal);
+  assert.deepEqual(frames.map(frame => frame.kind), ["balance", "transaction", "balance"]);
+  assert.equal(replayBalance(frames, 1)?.mock?.value, "1000000");
+  assert.equal(replayBalance(frames, 2)?.cusdc?.value, "1000000");
+  assert.equal(replayBalance(replayFrames({ ...journal, balanceHistory: undefined }), 0), undefined);
 });

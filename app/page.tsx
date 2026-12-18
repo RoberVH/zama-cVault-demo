@@ -20,7 +20,7 @@ import { sepolia } from 'viem/chains'
 import ShareBalance from './share-balance'
 import Replay from './replay'
 import Recordings from './recordings'
-import { decodeEvidence, hasMatchingClaim } from './events'
+import { decodeEvidence, decodeSavedEvent, hasMatchingClaim } from './events'
 import {
   activeJournalForTransaction,
   isJournal,
@@ -33,6 +33,8 @@ import {
   makeClaimResult,
   readJournals,
   recordShareBalance,
+  recordBalanceSnapshot,
+  type BalanceSnapshot,
   recordingFilename,
   saveJournal,
   type Entry,
@@ -86,9 +88,10 @@ export default function Home() {
   const [walletShareBalance, setWalletShareBalance] = useState<Hex | null>()
   const [batcherBalance, setBatcherBalance] = useState<Hex | null>()
   const [vaultBalance, setVaultBalance] = useState<string | null>()
-  const [displayShares, setDisplayShares] = useState<{ handle: Hex; value: string }>()
+  const [displayShares, setDisplayShares] = useState<{ handle: Hex; value: string; decimals: number }>()
   const [displayCusdc, setDisplayCusdc] = useState<{ handle: Hex; value: string; decimals: number }>()
   const [decryptingBalance, setDecryptingBalance] = useState(false)
+  const [hideUndecoded, setHideUndecoded] = useState(false)
   const [phase, setPhase] = useState('Connect a wallet to begin')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -108,6 +111,8 @@ export default function Home() {
   const journalRef = useRef<Journal | null>(null)
   const walletGeneration = useRef(0)
   const balanceReadSequence = useRef(0)
+  const overviewRef = useRef<{ account: Address; snapshot: BalanceSnapshot } | null>(null)
+  const decryptCache = useRef<{ cusdc?: { handle: Hex; value: string; decimals: number }; shares?: { handle: Hex; value: string; decimals: number } }>({})
   const [view, setView] = useState<'live' | 'replay' | 'recordings'>('live')
   const wallet = () => (window as unknown as { ethereum?: Wallet }).ethereum
 
@@ -175,6 +180,8 @@ export default function Home() {
     if (!provider) return
     const accountsChanged = (accounts: string[]) => {
       walletGeneration.current++
+      overviewRef.current = null
+      decryptCache.current = {}
       journalRef.current = null
       setSelectedJournal('')
       setUnresolved(false)
@@ -190,6 +197,8 @@ export default function Home() {
     }
     const chainChanged = (value: string) => {
       walletGeneration.current++
+      overviewRef.current = null
+      decryptCache.current = {}
       journalRef.current = null
       setSelectedJournal('')
       setUnresolved(false)
@@ -242,15 +251,71 @@ export default function Home() {
         const precision = await client.readContract({ address: asset, abi: erc20Abi, functionName: 'decimals' })
         return formatUnits(total, precision)
       })(),
+      address ? Promise.all([
+        client.readContract({ address: USDC, abi: erc20Abi, functionName: 'balanceOf', args: [address] }),
+        client.readContract({ address: USDC, abi: erc20Abi, functionName: 'decimals' }),
+      ]) : Promise.resolve(undefined),
+      client.readContract({ address: CUSDC, abi: erc20Abi, functionName: 'decimals' }),
+      client.readContract({ address: SHARE, abi: erc20Abi, functionName: 'decimals' }),
     ])
     if (sequence !== balanceReadSequence.current || generation !== walletGeneration.current) return
-    const [cusdc, share, holdings, total] = results
-    setCusdcBalance(cusdc.status === 'fulfilled' ? cusdc.value : null)
-    setDisplayCusdc(previous => cusdc.status === 'fulfilled' && previous?.handle === cusdc.value ? previous : undefined)
-    setWalletShareBalance(share.status === 'fulfilled' ? share.value : null)
-    setDisplayShares(previous => share.status === 'fulfilled' && previous?.handle === share.value ? previous : undefined)
+    setDecryptingBalance(false)
+    const [cusdc, share, holdings, total, mock, cusdcDecimals, shareDecimals] = results
+    const observedAt = new Date().toISOString()
+    const cusdcHandle = cusdc.status === 'fulfilled' ? cusdc.value : null
+    const shareHandle = share.status === 'fulfilled' ? share.value : null
+    setCusdcBalance(cusdcHandle)
+    setWalletShareBalance(shareHandle)
     setBatcherBalance(holdings.status === 'fulfilled' ? holdings.value : null)
     setVaultBalance(total.status === 'fulfilled' ? total.value : null)
+    if (mock.status === 'fulfilled' && mock.value) { setBalance(mock.value[0]); setDecimals(mock.value[1]) }
+    const snapshot: BalanceSnapshot = {
+      time: observedAt,
+      mock: mock.status === 'fulfilled' && mock.value ? { value: String(mock.value[0]), decimals: mock.value[1] } : undefined,
+      cusdc: cusdcHandle && cusdcDecimals.status === 'fulfilled' ? { handle: cusdcHandle, decimals: cusdcDecimals.value } : undefined,
+      shares: shareHandle && shareDecimals.status === 'fulfilled' ? { handle: shareHandle, decimals: shareDecimals.value } : undefined,
+    }
+    const valid = () => sequence === balanceReadSequence.current && generation === walletGeneration.current
+    const cache = decryptCache.current
+    const resolve = async (key: 'cusdc' | 'shares', token: Address) => {
+      const entry = snapshot[key]
+      if (!entry) { cache[key] = undefined; return }
+      if (cache[key]?.handle !== entry.handle) cache[key] = undefined
+      if (!cache[key]) {
+        if (/^0x0{64}$/i.test(entry.handle)) cache[key] = { handle: entry.handle as Hex, value: '0', decimals: entry.decimals }
+        else {
+          const service = await sdk()
+          const result = await service.decryption.decryptValues([{ encryptedValue: entry.handle as Hex, contractAddress: token }])
+          if (!valid()) return
+          if (result[entry.handle as Hex] === undefined) throw new Error('No decrypted balance was returned.')
+          cache[key] = { handle: entry.handle as Hex, value: String(result[entry.handle as Hex]), decimals: entry.decimals }
+        }
+      }
+      entry.value = cache[key]?.value
+    }
+    setDisplayCusdc(cache.cusdc?.handle === cusdcHandle ? cache.cusdc : undefined)
+    setDisplayShares(cache.shares?.handle === shareHandle ? cache.shares : undefined)
+    if (address && chain === sepolia.id) {
+      const needsDecrypt = [snapshot.cusdc, snapshot.shares].some((entry, i) => entry && !/^0x0{64}$/i.test(entry.handle) && (i === 0 ? cache.cusdc : cache.shares)?.handle !== entry.handle)
+      if (needsDecrypt) setDecryptingBalance(true)
+      try {
+        const failures: string[] = []
+        for (const [key, token] of [['cusdc', CUSDC], ['shares', SHARE]] as const) {
+          try { await resolve(key, token) } catch (e) { failures.push(`${key === 'cusdc' ? 'cUSDC' : 'cbbqUSDC'}: ${e instanceof Error ? e.message : String(e)}`) }
+          if (!valid()) return
+        }
+        setDisplayCusdc(cache.cusdc)
+        setDisplayShares(cache.shares)
+        if (failures.length) setError(`Could not decrypt balance. ${failures.join(' ')}`)
+      } finally { if (valid()) setDecryptingBalance(false) }
+    }
+    if (!valid() || !address) return
+    overviewRef.current = { account: address, snapshot }
+    const j = journalRef.current
+    if (j && !isFlowCompleted(j) && j.account.toLowerCase() === address.toLowerCase()) {
+      const updated = recordBalanceSnapshot(j, snapshot)
+      if (updated !== j) persist(updated)
+    }
   }
   useEffect(() => {
     if (account) refreshBalance(account).catch((e) => setError(String(e)))
@@ -259,42 +324,9 @@ export default function Home() {
     setDisplayCusdc(undefined)
     setWalletShareBalance(undefined)
     setDisplayShares(undefined)
+    setDecryptingBalance(false)
     void refreshOverview(account)
   }, [account, chain])
-  useEffect(() => {
-    if (batch === undefined) return
-    let active = true
-    const read = async () => {
-      try {
-        const state = await client.readContract({ address: BATCHER, abi: batcher, functionName: 'batchState', args: [batch] })
-        if (active) {
-          setBatchState(state)
-          setLastChecked(new Date().toISOString())
-          const j = journalRef.current
-          if (j && j.batchId === String(batch) && j.batchState !== state) {
-            try {
-              persist({
-                ...j,
-                batchState: state,
-                batchStateAt: new Date().toISOString(),
-                batchHistory: [...(j.batchHistory ?? []), { state, time: new Date().toISOString() }],
-              })
-            } catch (e) {
-              setError(e instanceof Error ? e.message : String(e))
-            }
-          }
-        }
-      } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : String(e))
-      }
-    }
-    read()
-    const timer = setInterval(read, 15000)
-    return () => {
-      active = false
-      clearInterval(timer)
-    }
-  }, [batch])
   async function checkBatch() {
     if (batch === undefined) return
     setCheckingBatch(true)
@@ -380,7 +412,10 @@ export default function Home() {
       )
     )
       throw new Error('Select and resolve your earlier wallet request before starting another deposit.')
-    return { version: 1, id: crypto.randomUUID(), account, createdAt: new Date().toISOString(), entries: [] }
+    const createdAt = new Date().toISOString()
+    const journal: Journal = { version: 1, id: crypto.randomUUID(), account, createdAt, entries: [] }
+    return overviewRef.current?.account.toLowerCase() === account.toLowerCase()
+      ? recordBalanceSnapshot(journal, { ...overviewRef.current.snapshot, time: createdAt }) : journal
   }
   function replaceEntry(journal: Journal, index: number, entry: Entry): Journal {
     return { ...journal, entries: journal.entries.map((item, i) => (i === index ? entry : item)) }
@@ -425,10 +460,11 @@ export default function Home() {
     setUnresolved(journal.entries.some((e) => e.status === 'submitted' || e.status === 'awaiting-wallet'))
     setPhase(
       journal.batchId
-        ? `Resumed batch #${journal.batchId}. Checking settlement.`
+        ? `Resumed batch #${journal.batchId}. Check the batch status to update settlement.`
         : 'Recovery selected. Check any unresolved transaction before continuing.'
     )
     refreshBalance(journal.account).catch((e) => setError(e instanceof Error ? e.message : String(e)))
+    void refreshOverview(journal.account)
   }
   useEffect(() => {
     if (!account || busy) return
@@ -590,7 +626,7 @@ export default function Home() {
     } catch {
       setError('Transaction confirmed, but the USDC balance could not be refreshed. Check your network and try again.')
     }
-    void refreshOverview(journal.account)
+    await refreshOverview(journal.account)
     return receipt
   }
   function isRejected(error: unknown): boolean {
@@ -734,67 +770,11 @@ export default function Home() {
       createConfig({ chains: [fheChain], publicClient: client, walletClient: signing(), relayers: { [fheChain.id]: web() } })
     )
   }
-  async function decryptOverviewShares() {
-    if (!account) return
-    const generation = walletGeneration.current
-    setDecryptingBalance(true)
-    setBusy(true)
-    setError('')
-    try {
-      const handle = await client.readContract({ address: SHARE, abi: wrapper, functionName: 'confidentialBalanceOf', args: [account] })
-      const service = await sdk()
-      setWaiting({ title: 'Decrypt cbbqUSDC', detail: 'Waiting for decryption. Your wallet may ask you to sign a permission.' })
-      const result = await service.decryption.decryptValues([{ encryptedValue: handle, contractAddress: SHARE }])
-      if (generation !== walletGeneration.current) return
-      const latest = await client.readContract({ address: SHARE, abi: wrapper, functionName: 'confidentialBalanceOf', args: [account] })
-      if (generation !== walletGeneration.current) return
-      setWalletShareBalance(latest)
-      if (latest !== handle) throw new Error('The share balance changed during decryption. Please decrypt it again.')
-      setDisplayShares({ handle, value: String(result[handle]) })
-    } catch (e) {
-      if (generation === walletGeneration.current) setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setDecryptingBalance(false)
-      setBusy(false)
-      setWaiting(null)
-    }
-  }
-  async function decryptOverviewCusdc() {
-    if (!account) return
-    const generation = walletGeneration.current
-    setDecryptingBalance(true)
-    setBusy(true)
-    setError('')
-    try {
-      const [handle, precision] = await Promise.all([
-        client.readContract({ address: CUSDC, abi: wrapper, functionName: 'confidentialBalanceOf', args: [account] }),
-        client.readContract({ address: CUSDC, abi: erc20Abi, functionName: 'decimals' }),
-      ])
-      const service = await sdk()
-      setWaiting({ title: 'Decrypt cUSDC', detail: 'Waiting for decryption. Your wallet may ask you to sign a permission.' })
-      const result = await service.decryption.decryptValues([{ encryptedValue: handle, contractAddress: CUSDC }])
-      if (generation !== walletGeneration.current) return
-      const latest = await client.readContract({ address: CUSDC, abi: wrapper, functionName: 'confidentialBalanceOf', args: [account] })
-      if (generation !== walletGeneration.current) return
-      setCusdcBalance(latest)
-      if (latest !== handle) {
-        setDisplayCusdc(undefined)
-        throw new Error('The cUSDC balance changed during decryption. Please decrypt it again.')
-      }
-      setDisplayCusdc({ handle, value: String(result[handle]), decimals: precision })
-    } catch (e) {
-      if (generation === walletGeneration.current) setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setDecryptingBalance(false)
-      setBusy(false)
-      setWaiting(null)
-    }
-  }
   const btn =
     'rounded-xl bg-[#f5d90a] px-5 py-2 text-xs font-semibold text-zinc-950 hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-40'
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-[#f7f7f2] text-zinc-900">
-      <header className="shrink-0 border-b border-zinc-200 bg-white">
+      <header inert={decryptingBalance || undefined} className="shrink-0 border-b border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3">
           <div>
             <div className="text-xs font-bold tracking-[.2em] text-zinc-500 "><span className="bg-yellow-300 text-zinc-900 p-1 ">ZAMA</span></div>
@@ -859,9 +839,9 @@ export default function Home() {
           </div>
         </div>
       </header>
-      {view === 'live' && (waiting || checkingBatch) && (
+      {((view === 'live' && (waiting || checkingBatch)) || decryptingBalance) && (
         <div
-          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center px-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 px-6"
           role="status"
           aria-live="polite"
         >
@@ -870,12 +850,12 @@ export default function Home() {
               aria-hidden="true"
               className="h-12 w-12 animate-spin rounded-full border-4 border-zinc-200 border-t-yellow-500 motion-reduce:animate-none"
             />
-            <p className="mt-4 font-semibold text-zinc-900">{waiting?.title ?? 'Check batch status'}</p>
-            <p className="mt-2 text-sm text-zinc-600">{waiting?.detail ?? 'Checking the batch status on the blockchain…'}</p>
+            <p className="mt-4 font-semibold text-zinc-900">{decryptingBalance ? 'Decrypting balances' : waiting?.title ?? 'Check batch status'}</p>
+            <p className="mt-2 text-sm text-zinc-600">{decryptingBalance ? 'Decrypting confidential balances. Your wallet may request permission.' : waiting?.detail ?? 'Checking the batch status on the blockchain…'}</p>
           </div>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div inert={decryptingBalance || undefined} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-7xl px-6 py-4">
           {view === 'replay' ? (
             <Replay journals={journals} imports={imports} examples={examples} examplesError={examplesError} />
@@ -910,28 +890,18 @@ export default function Home() {
                       <p className="text-sm text-zinc-500">Batch: <span className="font-semibold text-zinc-900">
                         {batch === undefined
                           ? '—'
-                          : `#${batch} · ${batchState === undefined ? 'Checking…' : (states[batchState] ?? 'Unknown')}`}
+                          : `#${batch} · ${batchState === undefined ? 'Not checked'  : (states[batchState] ?? 'Unknown')}`}
                       </span></p>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-500 space-y-2">
                         <p title={`ERC-20 Contract: ${USDC} `}>mockUSDC: <span className="font-semibold text-zinc-900">{balance === undefined ? '—' : formatUnits(balance, decimals)}</span></p>
                         <p title={`ERC-7984 Contract: ${CUSDC} `}>cUSDC (encrypted): <BalanceHandle value={cusdcBalance} /></p>
-                        <p>
-                          <button type="button" className="underline underline-offset-2 disabled:opacity-50" disabled={!account || chain !== sepolia.id || decryptingBalance || busy} onClick={decryptOverviewCusdc}>
-                            Decrypt cUSDC
-                          </button>
-                          {displayCusdc && <span className="font-semibold text-zinc-900">: {formatUnits(BigInt(displayCusdc.value), displayCusdc.decimals)} </span>}
-                        </p>
+                        <p>Decrypted: <span className="font-semibold text-zinc-900">{displayCusdc ? formatUnits(BigInt(displayCusdc.value), displayCusdc.decimals) : decryptingBalance ? 'Decrypting…' : 'Unavailable'}</span></p>
                       </div>
                       <div className="rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-500 space-y-2">
                         <p title={`ERC-7984 Contract: ${SHARE} `}>cbbqUSDC (encrypted): <BalanceHandle value={walletShareBalance} /></p>
-                        <p>
-                          <button type="button" className="underline underline-offset-2 disabled:opacity-50" disabled={!account || chain !== sepolia.id || decryptingBalance || busy} onClick={decryptOverviewShares}>
-                            {decryptingBalance ? 'Decrypting cbbqUSDC…' : 'Decrypt cbbqUSDC'}
-                          </button>
-                          {displayShares && <span className="font-semibold text-zinc-900">: {formatUnits(BigInt(displayShares.value), 6)} </span>}
-                        </p>
+                        <p>Decrypted: <span className="font-semibold text-zinc-900">{displayShares ? formatUnits(BigInt(displayShares.value), displayShares.decimals) : decryptingBalance ? 'Decrypting…' : 'Unavailable'}</span></p>
                         <p title={`ERC-4626 Contract: ${VAULT} `}>Steakhouse vault total: <span className="font-semibold text-zinc-900">{vaultBalance === undefined ? 'Loading…' : vaultBalance === null ? 'Unavailable' : `${vaultBalance} mockUSDC`}</span></p>
                         <p title={`ERC-165 Batcher Contract: ${BATCHER}`}>Deposit Vault Batcher Confidential: <BalanceHandle value={batcherBalance} /></p>
                       </div>
@@ -1173,7 +1143,7 @@ export default function Home() {
                               : 'Time unavailable'}
                           </p>
                           <p className="mt-1" aria-live="polite">
-                            {lastChecked ? `Last checked: ${new Date(lastChecked).toLocaleString()}` : 'Checking batch status…'}
+                            {lastChecked ? `Last checked: ${new Date(lastChecked).toLocaleString()}` : 'Batch status not checked yet.'}
                           </p>
                         </div>
                       )}</div>
@@ -1238,7 +1208,7 @@ export default function Home() {
                                 ],
                               })
                               persist({ ...j, claimResult })
-                              void refreshOverview(j.account)
+                              await refreshOverview(j.account)
                             }
                             setClaimed(true)
                             setPhase(
@@ -1302,7 +1272,7 @@ export default function Home() {
                     <p className="mt-3 text-lg font-medium">{phase}</p>
                     {batch !== undefined && (
                       <p className="mt-3 text-sm text-zinc-400">
-                        Batch #{String(batch)} · {batchState === undefined ? 'Checking…' : (states[batchState] ?? 'Unknown')}
+                        Batch #{String(batch)} · {batchState === undefined ? 'Not checked'  : (states[batchState] ?? 'Unknown')}
                       </p>
                     )}
                     {unresolved && (
@@ -1315,6 +1285,10 @@ export default function Home() {
                         {error}
                       </p>
                     )}
+                    <label className="mt-5 flex items-center gap-2 text-sm text-white">
+                      <input type="checkbox" checked={hideUndecoded} onChange={(e) => setHideUndecoded(e.target.checked)} className="h-4 w-4 accent-yellow-300" />
+                      Hide Undecoded Events
+                    </label>
                   </div>
 
                   {selectedJournal && (
@@ -1364,7 +1338,7 @@ export default function Home() {
                             <details className="mt-2 text-xs text-zinc-600">
                               <summary className="cursor-pointer">Transaction evidence</summary>
                               <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all">
-                                {JSON.stringify(entry, null, 2)}
+                                {JSON.stringify({ ...entry, ...(entry.events ? { events: entry.events.map(decodeSavedEvent).filter((event) => !hideUndecoded || event.name !== 'Unknown event') } : {}) }, null, 2)}
                               </pre>
                               {entry.contract && (
                                 <a
