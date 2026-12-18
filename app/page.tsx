@@ -18,6 +18,7 @@ import {
 } from 'viem'
 import { sepolia } from 'viem/chains'
 import ShareBalance from './share-balance'
+import { AnnotatedText } from './address-labels'
 import Replay from './replay'
 import Recordings from './recordings'
 import { decodeEvidence, decodeSavedEvent, hasMatchingClaim } from './events'
@@ -71,6 +72,36 @@ function BalanceHandle({ value }: { value?: Hex | null }) {
   if (value === undefined) return <span className="font-semibold text-zinc-900">—</span>
   if (value === null) return <span className="font-semibold text-zinc-900">Unavailable</span>
   return <span tabIndex={0} title={value} aria-label={`Encrypted handle ${value}`} className="cursor-help font-semibold text-zinc-900">{value.slice(0, 6)}…{value.slice(-4)}</span>
+}
+
+
+function CopyableOverview({ label, value, title, children }: { label: string; value?: string | null; title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const [message, setMessage] = useState('')
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false) }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', escape) }
+  }, [open])
+  async function copy() {
+    if (value == null) return
+    try {
+      await navigator.clipboard.writeText(`${label}: ${value}`)
+      setMessage('Copied')
+    } catch {
+      setMessage('Unable to copy. Check clipboard permission.')
+    }
+    setOpen(false)
+  }
+  return <div ref={ref} className="relative" onContextMenu={(event) => { if (value != null) { event.preventDefault(); setMessage(''); setOpen(true) } }}>
+    <p title={title}>{label}: {children} <button type="button" aria-label={`Copy options for ${label}`} aria-expanded={open} disabled={value == null} onClick={() => { setMessage(''); setOpen(!open) }} className="rounded px-1 text-zinc-600 hover:bg-zinc-200 disabled:opacity-40">⋯</button></p>
+    {open && <div className="absolute right-0 z-10 mt-1 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg"><button type="button" onClick={copy} className="whitespace-nowrap rounded px-3 py-2 text-left text-sm text-zinc-900 hover:bg-zinc-100">Copy title and value</button></div>}
+    <span role="status" className="text-xs text-zinc-600">{message}</span>
+  </div>
 }
 
 export default function Home() {
@@ -902,8 +933,8 @@ export default function Home() {
                       <div className="rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-500 space-y-2">
                         <p title={`ERC-7984 Contract: ${SHARE} `}>cbbqUSDC (encrypted): <BalanceHandle value={walletShareBalance} /></p>
                         <p>Decrypted: <span className="font-semibold text-zinc-900">{displayShares ? formatUnits(BigInt(displayShares.value), displayShares.decimals) : decryptingBalance ? 'Decrypting…' : 'Unavailable'}</span></p>
-                        <p title={`ERC-4626 Contract: ${VAULT} `}>Steakhouse vault total: <span className="font-semibold text-zinc-900">{vaultBalance === undefined ? 'Loading…' : vaultBalance === null ? 'Unavailable' : `${vaultBalance} mockUSDC`}</span></p>
-                        <p title={`ERC-165 Batcher Contract: ${BATCHER}`}>Deposit Vault Batcher Confidential: <BalanceHandle value={batcherBalance} /></p>
+                        <CopyableOverview label="Steakhouse vault total" title={`ERC-4626 Contract: ${VAULT} `} value={vaultBalance == null ? undefined : `${vaultBalance} mockUSDC`}><span className="font-semibold text-zinc-900">{vaultBalance === undefined ? 'Loading…' : vaultBalance === null ? 'Unavailable' : `${vaultBalance} mockUSDC`}</span></CopyableOverview>
+                        <CopyableOverview label="Deposit Vault Batcher Confidential" title={`ERC-165 Batcher Contract: ${BATCHER}`} value={batcherBalance}><BalanceHandle value={batcherBalance} /></CopyableOverview>
                       </div>
                     </div>
                   </div>
@@ -1338,7 +1369,7 @@ export default function Home() {
                             <details className="mt-2 text-xs text-zinc-600">
                               <summary className="cursor-pointer">Transaction evidence</summary>
                               <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all">
-                                {JSON.stringify({ ...entry, ...(entry.events ? { events: entry.events.map(decodeSavedEvent).filter((event) => !hideUndecoded || event.name !== 'Unknown event') } : {}) }, null, 2)}
+                                <AnnotatedText text={JSON.stringify({ ...entry, ...(entry.events ? { events: entry.events.map(decodeSavedEvent).filter((event) => !hideUndecoded || event.name !== 'Unknown event') } : {}) }, null, 2)} />
                               </pre>
                               {entry.contract && (
                                 <a

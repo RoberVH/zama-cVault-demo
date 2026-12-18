@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { formatUnits } from 'viem'
 import { decodeSavedEvent } from './events'
 import ShareBalance from './share-balance'
+import { AnnotatedText, addressLabel } from './address-labels'
 import { isFlowCompleted, joinDetails, type BalanceSnapshot, type EvidenceEvent, type Journal } from './journal'
 
 type Frame = { id: string; time: string; title: string; kind: 'transaction' | 'value' | 'share-balance' | 'batch' | 'claim' | 'balance'; data: unknown }
@@ -91,7 +92,7 @@ function Explorer({ value, type = 'address' }: { value: string; type?: 'address'
       rel="noreferrer"
       className="break-all text-blue-700 underline decoration-blue-300 underline-offset-2"
     >
-      {value} ↗
+      {value} ↗{type === 'address' && addressLabel(value) && <span className="ml-1 font-semibold">({addressLabel(value)})</span>}
     </a>
   )
 }
@@ -132,7 +133,7 @@ function Events({ events, id, open, toggle, hideUndecoded }: { events?: Evidence
                   <p className="mt-1 text-xs text-zinc-500">ABI unavailable: raw topics and data are shown.</p>
                 )}
                 <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-zinc-50 p-3 text-xs">
-                  {JSON.stringify(event.args, null, 2)}
+                  <AnnotatedText text={JSON.stringify(event.args, null, 2)} />
                 </pre>
               </div>
             )
