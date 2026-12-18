@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { formatUnits } from 'viem'
 import { decodeSavedEvent } from './events'
 import ShareBalance from './share-balance'
-import { AnnotatedText, addressLabel } from './address-labels'
+import { AnnotatedText, addressLabel, useWalletLabels } from './address-labels'
 import { isFlowCompleted, joinDetails, type BalanceSnapshot, type EvidenceEvent, type Journal } from './journal'
 
 type Frame = { id: string; time: string; title: string; kind: 'transaction' | 'value' | 'share-balance' | 'batch' | 'claim' | 'balance'; data: unknown }
@@ -85,6 +85,7 @@ function RecordedBalances({ snapshot }: { snapshot?: BalanceSnapshot }) {
 }
 
 function Explorer({ value, type = 'address' }: { value: string; type?: 'address' | 'tx' }) {
+  const labels = useWalletLabels()
   return (
     <a
       href={`https://eth-sepolia.blockscout.com/${type}/${encodeURIComponent(value)}`}
@@ -92,7 +93,7 @@ function Explorer({ value, type = 'address' }: { value: string; type?: 'address'
       rel="noreferrer"
       className="break-all text-blue-700 underline decoration-blue-300 underline-offset-2"
     >
-      {value} ↗{type === 'address' && addressLabel(value) && <span className="ml-1 font-semibold">({addressLabel(value)})</span>}
+      {value} ↗{type === 'address' && addressLabel(value, labels) && <span className="ml-1 font-semibold">({addressLabel(value, labels)})</span>}
     </a>
   )
 }

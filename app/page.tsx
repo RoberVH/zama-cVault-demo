@@ -19,7 +19,7 @@ import {
 import { sepolia } from 'viem/chains'
 import ShareBalance from './share-balance'
 import { parseJoinAmount } from './join-amount'
-import { AnnotatedText } from './address-labels'
+import { AnnotatedText, WalletLabelsProvider } from './address-labels'
 import Replay from './replay'
 import Recordings from './recordings'
 import { decodeEvidence, decodeSavedEvent, hasMatchingClaim } from './events'
@@ -811,7 +811,7 @@ export default function Home() {
   const btn =
     'rounded-xl bg-[#f5d90a] px-5 py-2 text-xs font-semibold text-zinc-950 hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-40'
   return (
-    <main className="flex h-dvh flex-col overflow-hidden bg-[#f7f7f2] text-zinc-900">
+    <WalletLabelsProvider><main className="flex h-dvh flex-col overflow-hidden bg-[#f7f7f2] text-zinc-900">
       <header inert={decryptingBalance || undefined} className="shrink-0 border-b border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3">
           <div>
@@ -1407,6 +1407,6 @@ export default function Home() {
           )}
         </div>
       </div>
-    </main>
+    </main></WalletLabelsProvider>
   )
 }
