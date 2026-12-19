@@ -65,6 +65,10 @@ const batcher = parseAbi([
 ])
 const mintAbi = parseAbi(['function mint(address to, uint256 amount)'])
 const states = ['Pending', 'Dispatched', 'Finalized', 'Canceled']
+const configuredCheckSeconds = Number(process.env.CHECK_INTERVAL_BATCH)
+const checkIntervalMs = Number.isFinite(configuredCheckSeconds) && configuredCheckSeconds > 0 && configuredCheckSeconds <= 2147483
+  ? configuredCheckSeconds * 1000
+  : 30_000
 type Wallet = EIP1193Provider & {
   on?: (event: string, cb: (...args: any[]) => void) => void
   removeListener?: (event: string, cb: (...args: any[]) => void) => void
@@ -153,6 +157,9 @@ export default function Home() {
   const [recoveryHash, setRecoveryHash] = useState('')
   const journalRef = useRef<Journal | null>(null)
   const walletGeneration = useRef(0)
+  const busyRef = useRef(false)
+  const batchCheckRef = useRef(false)
+  const autoClaimAttempts = useRef(new Set<string>())
   const balanceReadSequence = useRef(0)
   const overviewRef = useRef<{ account: Address; snapshot: BalanceSnapshot } | null>(null)
   const decryptCache = useRef<{ cusdc?: { handle: Hex; value: string; decimals: number }; shares?: { handle: Hex; value: string; decimals: number } }>({})
@@ -371,12 +378,15 @@ export default function Home() {
   useEffect(() => {
     setJoinInput(displayCusdc && displayCusdc.handle === cusdcBalance ? formatUnits(BigInt(displayCusdc.value), displayCusdc.decimals) : '')
   }, [displayCusdc?.handle, displayCusdc?.value, displayCusdc?.decimals, cusdcBalance, account, chain])
-  async function checkBatch() {
-    if (batch === undefined) return
-    setCheckingBatch(true)
-    setError('')
+  async function checkBatch(automatic = false) {
+    if (batch === undefined || batchCheckRef.current) return
+    const journalId = journalRef.current?.id
+    const generation = walletGeneration.current
+    batchCheckRef.current = true
+    if (!automatic) { setCheckingBatch(true); setError('') }
     try {
       const state = await client.readContract({ address: BATCHER, abi: batcher, functionName: 'batchState', args: [batch] })
+      if (generation !== walletGeneration.current || journalRef.current?.id !== journalId) return
       setBatchState(state)
       const j = journalRef.current
       if (j && j.batchState !== state)
@@ -387,12 +397,76 @@ export default function Home() {
           batchHistory: [...(j.batchHistory ?? []), { state, time: new Date().toISOString() }],
         })
       setLastChecked(new Date().toISOString())
+      return state
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (generation === walletGeneration.current && journalRef.current?.id === journalId)
+        setError(e instanceof Error ? e.message : String(e))
     } finally {
-      setCheckingBatch(false)
+      batchCheckRef.current = false
+      if (!automatic) setCheckingBatch(false)
     }
   }
+  async function checkOrClaim(automatic = false) {
+    const journal = journalRef.current
+    if (batch === undefined || !account || !journal || journal.batchId !== String(batch) || journal.account.toLowerCase() !== account.toLowerCase()) return
+    const generation = walletGeneration.current
+    const valid = () => generation === walletGeneration.current && journalRef.current?.id === journal.id && journalRef.current?.batchId === String(batch)
+    const key = `${journal.id}:${batch}:${account.toLowerCase()}`
+    const join = journal.entries.find((entry) => entry.label === 'Join batch' && entry.blockNumber)
+    const logs = await client.getLogs({
+      address: BATCHER,
+      event: batcher.find((x) => x.type === 'event' && x.name === 'Claimed'),
+      args: { batchId: batch, account },
+      fromBlock: join?.blockNumber ? BigInt(join.blockNumber) : 11613188n,
+      toBlock: 'latest',
+    })
+    if (!valid()) return
+    if (!logs.length) {
+      if (automatic && autoClaimAttempts.current.has(key)) return
+      autoClaimAttempts.current.add(key)
+      await submit('Claim shares', BATCHER, 'Deposit batcher', () =>
+        signing().writeContract({ address: BATCHER, abi: batcher, functionName: 'claim', args: [batch, account] })
+      )
+    } else {
+      const log = logs[0]
+      if (!log.transactionHash || log.blockNumber === null)
+        throw new Error('The existing claim could not be identified. Try checking again.')
+      const [block, transaction] = await Promise.all([
+        client.getBlock({ blockNumber: log.blockNumber }),
+        client.getTransaction({ hash: log.transactionHash }),
+      ])
+      if (!valid()) return
+      const current = journalRef.current!
+      const claimResult = makeClaimResult({
+        outcome: 'already_claimed', checkedAt: new Date().toISOString(), batchId: String(batch),
+        beneficiary: current.account, transactionSender: transaction.from, contract: BATCHER,
+        transactionHash: log.transactionHash, blockNumber: String(log.blockNumber),
+        blockTime: new Date(Number(block.timestamp) * 1000).toISOString(),
+        events: [{ contract: log.address, name: 'Claimed', args: jsonSafe(decodeEventLog({ abi: batcher, data: log.data, topics: log.topics }).args) }],
+      })
+      persist({ ...current, claimResult })
+      await refreshOverview(current.account)
+    }
+    if (!valid()) return
+    setClaimed(true)
+    setPhase(logs.length ? 'Shares had already been claimed. Claim details were saved.' : 'Your wallet transaction claimed the shares.')
+  }
+  useEffect(() => {
+    if (view !== 'live' || batch === undefined || !account || chain !== sepolia.id || claimed || unresolved || batchState === 3) return
+    let active = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const poll = async () => {
+      if (!active) return
+      let state: number | undefined
+      if (!busyRef.current) {
+        state = await checkBatch(true)
+        if (active && state === 2 && !busyRef.current) await run(() => checkOrClaim(true))
+      }
+      if (active && state !== 3) timer = setTimeout(poll, checkIntervalMs)
+    }
+    void poll()
+    return () => { active = false; if (timer) clearTimeout(timer) }
+  }, [view, batch, account, chain, claimed, unresolved, batchState === 3])
   const amount = 25n * 10n ** BigInt(decimals)
   const joinBalance = displayCusdc && displayCusdc.handle === cusdcBalance ? displayCusdc : undefined
   const joinAmount = joinBalance ? parseJoinAmount(joinInput, joinBalance.decimals, BigInt(joinBalance.value)) : undefined
@@ -416,6 +490,8 @@ export default function Home() {
     }
   }
   async function run(action: () => Promise<void>) {
+    if (busyRef.current) return
+    busyRef.current = true
     setBusy(true)
     setError('')
     try {
@@ -424,6 +500,7 @@ export default function Home() {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
       setWaiting(null)
+      busyRef.current = false
       setBusy(false)
     }
   }
@@ -1214,7 +1291,7 @@ export default function Home() {
                             id="data_checkbatch"
                             className="justify-self-center rounded-xl border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 disabled:opacity-40"
                             disabled={checkingBatch}
-                            onClick={checkBatch}
+                            onClick={() => void checkBatch()}
                           >
                             {checkingBatch ? 'Checking…' : 'Check batch status'}
                           </button>
@@ -1222,64 +1299,7 @@ export default function Home() {
                       <button
                         className={`${btn} justify-self-center @xl:justify-self-end w-48 max-w-full`}
                         disabled={!account || busy || unresolved || batch === undefined || batchState !== 2 || claimed}
-                        onClick={() =>
-                          run(async () => {
-                            const logs = await client.getLogs({
-                              address: BATCHER,
-                              event: batcher.find((x) => x.type === 'event' && x.name === 'Claimed'),
-                              args: { batchId: batch!, account: account! },
-                              fromBlock: entries.find((e) => e.label === 'Join batch' && e.blockNumber)?.blockNumber
-                                ? BigInt(entries.find((e) => e.label === 'Join batch' && e.blockNumber)!.blockNumber!)
-                                : 11613188n,
-                              toBlock: 'latest',
-                            })
-                            if (!logs.length)
-                              await submit('Claim shares', BATCHER, 'Deposit batcher', () =>
-                                signing().writeContract({
-                                  address: BATCHER,
-                                  abi: batcher,
-                                  functionName: 'claim',
-                                  args: [batch!, account!],
-                                })
-                              )
-                            else {
-                              const log = logs[0]
-                              const j = journalRef.current
-                              if (!j || !log.transactionHash || log.blockNumber === null)
-                                throw new Error('The existing claim could not be identified. Try checking again.')
-                              const [block, transaction] = await Promise.all([
-                                client.getBlock({ blockNumber: log.blockNumber }),
-                                client.getTransaction({ hash: log.transactionHash }),
-                              ])
-                              const claimResult = makeClaimResult({
-                                outcome: 'already_claimed',
-                                checkedAt: new Date().toISOString(),
-                                batchId: String(batch!),
-                                beneficiary: j.account,
-                                transactionSender: transaction.from,
-                                contract: BATCHER,
-                                transactionHash: log.transactionHash,
-                                blockNumber: String(log.blockNumber),
-                                blockTime: new Date(Number(block.timestamp) * 1000).toISOString(),
-                                events: [
-                                  {
-                                    contract: log.address,
-                                    name: 'Claimed',
-                                    args: jsonSafe(decodeEventLog({ abi: batcher, data: log.data, topics: log.topics }).args),
-                                  },
-                                ],
-                              })
-                              persist({ ...j, claimResult })
-                              await refreshOverview(j.account)
-                            }
-                            setClaimed(true)
-                            setPhase(
-                              logs.length
-                                ? 'Shares had already been claimed. Claim details were saved.'
-                                : 'Your wallet transaction claimed the shares.'
-                            )
-                          })
-                        }
+                        onClick={() => void run(() => checkOrClaim())}
                       >
                         Check or claim shares
                       </button>

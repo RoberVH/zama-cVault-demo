@@ -66,3 +66,26 @@ test("replay attaches balance observations to existing steps", () => {
   assert.equal(replayBalance(frames, 1)?.cusdc?.value, "1000000");
   assert.equal(replayBalance(replayFrames({ ...journal, balanceHistory: undefined }), 0), undefined);
 });
+
+
+test("existing claim reveals an already-observed share change at the claim step", () => {
+  const j: Journal = { version: 1, id: "existing-claim", account: address, createdAt: "2026-01-01T00:00:00Z", entries: [
+    { label: "Join batch", account: address, status: "confirmed", time: "2026-01-01T00:00:01Z" },
+  ], batchHistory: [{ state: 0, time: "2026-01-01T00:00:02Z" }, { state: 2, time: "2026-01-01T00:00:06Z" }],
+  claimResult: { outcome: "already_claimed", senderRole: "other_address", checkedAt: "2026-01-01T00:00:07Z", blockTime: "2026-01-01T00:00:03Z", batchId: "1", beneficiary: address, transactionSender: address, contract: address, transactionHash: `0x${"1".repeat(64)}`, blockNumber: "1", events: [] },
+  balanceHistory: [
+    { time: "2026-01-01T00:00:01Z", shares: { handle: "0xold", value: "25", decimals: 6 }, mock: { value: "1", decimals: 6 } },
+    { time: "2026-01-01T00:00:05Z", shares: { handle: "0xnew", value: "50", decimals: 6 }, mock: { value: "2", decimals: 6 } },
+  ] };
+  const frames = replayFrames(j);
+  const pending = frames.findIndex(frame => frame.title === "Batch Pending");
+  const finalized = frames.findIndex(frame => frame.title === "Batch Finalized");
+  const claim = frames.findIndex(frame => frame.kind === "claim");
+  assert.equal(replayBalance(frames, pending)?.shares?.value, "25");
+  assert.equal(replayBalance(frames, finalized)?.shares?.value, "25");
+  assert.equal(replayBalance(frames, finalized)?.mock?.value, "2");
+  assert.equal(replayBalance(frames, claim)?.shares?.value, "50");
+  assert.equal(j.balanceHistory?.[1].shares?.value, "50");
+  const withoutBlockTime = replayFrames({ ...j, claimResult: { ...j.claimResult!, blockTime: undefined } });
+  assert.equal(replayBalance(withoutBlockTime, finalized)?.shares?.value, "50");
+});

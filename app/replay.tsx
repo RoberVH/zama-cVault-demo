@@ -48,12 +48,37 @@ export function replayFrames(journal: Journal): Frame[] {
       data: journal.claimResult,
     })
   frames.sort((a, b) => (Date.parse(a.time) || 0) - (Date.parse(b.time) || 0))
-  for (const snapshot of journal.balanceHistory ?? []) {
+  // A claim can happen while the app is closed. A later balance read may precede
+  // the user's claim check in the recording, so reveal that change at the claim step.
+  const claim = journal.claimResult
+  const claimBlockTime = claim?.outcome === 'already_claimed' && claim.blockTime ? Date.parse(claim.blockTime) : NaN
+  const claimCheckedAt = claim ? Date.parse(claim.checkedAt) : NaN
+  let priorShares: BalanceSnapshot['shares']
+  let claimedShares: BalanceSnapshot['shares']
+  let lastDeferredTime = -Infinity
+  const observations = [...(journal.balanceHistory ?? [])].sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
+  for (const snapshot of observations) {
     if (!frames.length) break
+    const observedAt = Date.parse(snapshot.time)
+    const deferShares = snapshot.shares && observedAt >= claimBlockTime && observedAt < claimCheckedAt
+    if (deferShares) {
+      claimedShares = snapshot.shares
+      lastDeferredTime = observedAt
+    } else if (snapshot.shares) priorShares = snapshot.shares
+    const displayed = deferShares ? { ...snapshot, shares: priorShares } : snapshot
     const time = Date.parse(snapshot.stepTime ?? snapshot.time)
     let index = -1
     for (let i = 0; i < frames.length; i++) if (Date.parse(frames[i].time) <= time) index = i
-    frames[Math.max(0, index)].balance = snapshot
+    frames[Math.max(0, index)].balance = displayed
+  }
+  if (claimedShares && claim) {
+    const index = frames.findIndex(frame => frame.kind === 'claim')
+    if (index >= 0) {
+      const current = replayBalance(frames, index)
+      // An observation made after the deferred one takes precedence.
+      if (current && (!frames[index].balance || Date.parse(frames[index].balance!.time) <= lastDeferredTime))
+        frames[index].balance = { ...current, time: claim.checkedAt, shares: claimedShares }
+    }
   }
   return frames
 }

@@ -1,1 +1,1 @@
-export default { typescript: { tsconfigPath: "tsconfig.app.json" }, outputFileTracingIncludes: { "/api/recordings": ["./public/recordings/*.json"] } };
+export default { env: { CHECK_INTERVAL_BATCH: process.env.CHECK_INTERVAL_BATCH ?? "" }, typescript: { tsconfigPath: "tsconfig.app.json" }, outputFileTracingIncludes: { "/api/recordings": ["./public/recordings/*.json"] } };
