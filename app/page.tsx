@@ -1233,11 +1233,13 @@ export default function Home() {
                             const service = await sdk()
                             setPhase('Encrypting deposit amount…')
                             setWaiting({ title: 'Join batch', detail: 'Encrypting your deposit amount…' })
+
                             const encrypted = await service.encrypt({
                               values: [{ type: 'euint64', value: joinAmount }],
                               contractAddress: CUSDC,
                               userAddress: account!,
                             })
+                            
                             await submit(
                               'Join batch',
                               CUSDC,
@@ -1409,7 +1411,7 @@ export default function Home() {
                             <details className="mt-2 text-xs text-zinc-600">
                               <summary className="cursor-pointer">Transaction evidence</summary>
                               <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all">
-                                <AnnotatedText text={JSON.stringify({ ...entry, ...(entry.events ? { events: entry.events.map(decodeSavedEvent).filter((event) => !hideUndecoded || event.name !== 'Unknown event') } : {}) }, null, 2)} />
+                                <AnnotatedText highlightEventsKey text={JSON.stringify({ ...entry, ...(entry.events ? { events: entry.events.map(decodeSavedEvent).filter((event) => !hideUndecoded || event.name !== 'Unknown event') } : {}) }, null, 2)} />
                               </pre>
                               {entry.contract && (
                                 <a

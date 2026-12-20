@@ -149,7 +149,7 @@ function Events({ events, id, open, toggle, hideUndecoded }: { events?: Evidence
         onClick={toggle}
         className="flex w-full items-center justify-between gap-3 p-4 text-left text-sm font-semibold hover:bg-zinc-50"
       >
-        <span>Events from this transaction ({visibleEvents.length})</span>
+        <span><span className="font-bold text-purple-700">Events</span> from this transaction ({visibleEvents.length})</span>
         <span aria-hidden="true">{open ? '▾' : '▸'}</span>
       </button>
       {open && (
